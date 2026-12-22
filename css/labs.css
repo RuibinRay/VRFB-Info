@@ -80,7 +80,7 @@ body.lab-page { overflow: hidden; }
 .lab__empty { color: var(--fg-2); font-size: 0.92rem; }
 .lab__empty ul { padding-left: 1.1em; margin: 8px 0; }
 .lab__soc { height: 10px; border-radius: 999px; background: rgba(255,255,255,0.08); overflow: hidden; display: flex; }
-.lab__soc i { display: block; height: 100%; transition: width 200ms linear; }
+.lab__soc i { display: block; height: 100%; transition: background-color 200ms linear; }
 .lab__mobile { display: none; }
 @media (max-width: 1100px) { .lab { grid-template-columns: 260px minmax(0, 1fr) 320px; } }
 @media (max-width: 860px) {

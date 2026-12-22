@@ -13,6 +13,7 @@ import { GLOSS_ICON, icon } from './icons.js';
 import { download, MIME } from '../sim/exporters.js';
 import { makeReport } from '../ui/report.js';
 import { shuffled } from '../ui/quiz.js';
+import { revealOnScroll } from '../ui/reveal.js';
 
 await init({ extra: ['learn', 'labs'] });
 mountChrome({ active: 'learn' });
@@ -112,3 +113,5 @@ drawPath(); drawProgress(); drawGlossary(); drawAssessment(); noteLevel();
 onProgress(drawProgress); onLevel(noteLevel);
 const openFromHash = () => { const m = location.hash.match(/^#lesson-(.+)$/); if (m && lessonById(m[1])) { const box = document.querySelector(`[data-kit="${m[1]}"]`); if (box.hidden) openLesson(m[1]); } else if (location.hash.startsWith('#term-') || location.hash === '#glossary' || location.hash === '#assessment') document.querySelector(location.hash)?.scrollIntoView(); };
 window.addEventListener('hashchange', openFromHash); requestAnimationFrame(openFromHash);
+
+requestAnimationFrame(() => revealOnScroll('.pane, .path__pillar'));

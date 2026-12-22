@@ -7,6 +7,7 @@ import { init, t } from './i18n/index.js';
 import { mountChrome } from './ui/chrome.js';
 import { initGlossary, autoLink } from './ui/glossary.js';
 import { renderKit } from './learn/kit.js';
+import { revealOnScroll } from './ui/reveal.js';
 
 const body = document.body, root = body.dataset.root || '../', slug = body.dataset.slug || '';
 const lang = (document.documentElement.lang || 'en').slice(0, 2);
@@ -16,6 +17,8 @@ initGlossary(t('learn.glossary', {}));
 
 document.querySelectorAll('.kit[data-lesson]').forEach(el => renderKit(el, el.dataset.lesson, { context: 'pillar' }));
 document.querySelectorAll('.article > section').forEach(sec => { sec.querySelectorAll(':scope > p, :scope > ul').forEach(p => autoLink(p, 3)); });
+
+revealOnScroll('.article > section > *');
 
 // TOC scroll-spy
 const links = [...document.querySelectorAll('.toc a[href^="#"]')];

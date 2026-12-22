@@ -1,6 +1,8 @@
 import * as THREE from 'three';
 import { roundedPolyline } from './shapes.js';
 import { negColor, posColor } from './materials.js';
+import { flowify, swirl } from './flow.js';
+import { smooth } from '../core/path.js';
 
 /**
  * Balance of plant around the stack: two electrolyte tanks with level gauges,
@@ -8,7 +10,7 @@ import { negColor, posColor } from './materials.js';
  * power-conversion cabinet with DC busbars, a clear spill enclosure around the
  * stack, the skid and its concrete pad.
  *
- * Driven by state: periphery (opacity), flowSystem (pump + particle speed),
+ * Driven by state: periphery (opacity), flowSystem (pump and flow speed),
  * soc (liquid colour), casing (enclosure opacity).
  * `parts` exposes named sub-assemblies so the exploration lab can toggle them.
  */
@@ -19,12 +21,14 @@ export function buildSystem(M, opts = {}) {
   const casing = new THREE.Group(); group.add(casing);
   const pickables = [];
   const shadows = !!opts.shadows, mobile = !!opts.mobile;
-  const particlesPer = mobile ? 60 : 140;
   const fadeMats = [], casingMats = [];
   const parts = { tanks: new THREE.Group(), pumps: new THREE.Group(), pipes: new THREE.Group(), instruments: new THREE.Group(), cabinet: new THREE.Group(), lighting: new THREE.Group(), casing };
   ['tanks', 'pumps', 'pipes', 'instruments', 'cabinet', 'lighting'].forEach(k => periphery.add(parts[k]));
+  // The lamps in the tanks never leave the scene: hiding a light changes the light count and makes
+  // Three.js recompile every shader, which used to freeze the page for seconds. They dim to 0 instead.
+  const lights = new THREE.Group(); group.add(lights); let tankShow = 1;
   const reg = (obj, id) => { obj.traverse(c => { if (!c.userData.component) c.userData.component = id; c.castShadow = shadows; c.receiveShadow = shadows; }); pickables.push(obj); return obj; };
-  const fade = (mat) => { mat.userData.baseOpacity = mat.opacity ?? 1; mat.transparent = true; fadeMats.push(mat); return mat; };
+  const fade = (mat) => { mat.userData.baseOpacity = mat.opacity ?? 1; mat.userData.solid = !mat.transparent; mat.transparent = true; fadeMats.push(mat); return mat; };
   const mesh = (geo, mat, x = 0, y = 0, z = 0) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); return m; };
   const UP = new THREE.Vector3(0, 1, 0);
   const along = (m, dir) => { m.quaternion.setFromUnitVectors(UP, dir.clone().normalize()); return m; };
@@ -56,7 +60,7 @@ export function buildSystem(M, opts = {}) {
     for (let i = 0; i < 4; i++) { const a = i * Math.PI / 2 + Math.PI / 4; g.add(mesh(new THREE.BoxGeometry(0.1, 0.62, 0.1), fade(M.steelDark()), Math.cos(a) * 0.7, -0.78, Math.sin(a) * 0.7)); }
     const ring = mesh(new THREE.TorusGeometry(0.74, 0.04, 8, 48), fade(M.steelDark()), 0, -0.5, 0); ring.rotation.x = Math.PI / 2; g.add(ring);
     // liquid
-    const liqMat = fade(M.liquid(0xffffff));
+    const liqMat = swirl(fade(M.liquid(0xffffff)), yc - 0.3, yc + 0.45); liqMat.userData.live = true;
     const fill = 0.78;
     g.add(mesh(new THREE.CylinderGeometry(R - 0.035, R - 0.035, Hc * fill, 48), liqMat, 0, yc - Hc / 2 + Hc * fill / 2, 0));
     g.add(mesh(new THREE.CylinderGeometry(R - 0.035, 0.12, 0.4, 48), liqMat, 0, cone.position.y, 0));
@@ -71,7 +75,7 @@ export function buildSystem(M, opts = {}) {
     parts.tanks.add(g);
     // coloured halo + practical light so the electrolyte tints the steel around it
     const halo = new THREE.Sprite(fade(M.halo(0xffffff, 0.22))); halo.position.set(x, yc - 0.1, 0); halo.scale.set(4.2, 4.2, 1); parts.lighting.add(halo); halos.push({ sprite: halo, id });
-    if (!mobile) { const pl = new THREE.PointLight(0xffffff, 0, 6, 2); pl.position.set(x * 0.9, 0.2, 1.1); parts.lighting.add(pl); tankLights.push({ light: pl, id }); }
+    if (!mobile) { const pl = new THREE.PointLight(0xffffff, 0, 6, 2); pl.position.set(x * 0.9, 0.2, 1.1); lights.add(pl); tankLights.push({ light: pl, id }); }
     return g;
   }
   tank(-3.4, 'tank_pos'); tank(3.4, 'tank_neg');
@@ -120,16 +124,11 @@ export function buildSystem(M, opts = {}) {
   const flows = [];
   function pipe(points, side) {
     const curve = roundedPolyline(points, 0.16);
-    const mat = fade(M.pipe(0xffffff));
+    const mat = flowify(fade(M.pipe(0xffffff)), curve.getLength()); mat.userData.live = true;
     const tube = mesh(new THREE.TubeGeometry(curve, 64, 0.05, 14, false), mat); tube.castShadow = shadows; tube.userData.component = 'pipe'; parts.pipes.add(tube); pickables.push(tube);
     // union collars at both ends
     [0, 1].forEach(u => { const p = curve.getPointAt(u), d = curve.getTangentAt(u); const col = along(mesh(new THREE.CylinderGeometry(0.068, 0.068, 0.05, 18), fade(M.steelPolished()), p.x, p.y, p.z), d); col.userData.component = 'pipe'; parts.pipes.add(col); });
-    const n = particlesPer; const pos = new Float32Array(n * 3); const off = new Float32Array(n);
-    for (let i = 0; i < n; i++) off[i] = i / n;
-    const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-    const pm = new THREE.PointsMaterial({ size: 0.045, map: opts.glow || null, color: 0xffffff, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, sizeAttenuation: true });
-    const pts = new THREE.Points(geo, pm); pts.frustumCulled = false; parts.pipes.add(pts);
-    flows.push({ curve, pipeMat: mat, pts, pm, off, side, len: curve.getLength() });
+    flows.push({ curve, pipeMat: mat, side });
     return curve;
   }
   // positive loop (left, blue→yellow) and negative loop (right, green→violet):
@@ -218,35 +217,36 @@ export function buildSystem(M, opts = {}) {
     { object: anchor(3.4, 1.5, 0.3), text: 'Negative tank', sub: 'V³⁺ green → V²⁺ violet', dir: 'up', id: 'tank_neg', key: 'plant_tank_neg' },
   ];
 
-  const cNeg = new THREE.Color(), cPos = new THREE.Color(), cTmp = new THREE.Color(), v = new THREE.Vector3();
-  let time = 0;
+  const cNeg = new THREE.Color(), cPos = new THREE.Color(), cTmp = new THREE.Color();
+  let time = 0, phase = 0, shownO = -1, shownC = -1, canBeSolid = false;
   function update(state, dt) {
     time += dt;
     negColor(state.soc, cNeg); posColor(state.soc, cPos);
-    liquids.forEach(l => { const c = l.id === 'tank_neg' ? cNeg : cPos; l.mat.color.copy(c); l.mat.emissive.copy(c); });
+    const speed = state.flowSystem;
+    phase += dt * speed * 1.15;               // integrate, so changing the pump speed never makes the flow jump
+    const trend = (state.flowSolar || 0) - (state.flowGrid || 0); // > 0 charging: the returning electrolyte is more charged
+    liquids.forEach(l => {
+      const neg = l.id === 'tank_neg', s = l.mat.userData.swirl; l.mat.color.copy(neg ? cNeg : cPos); l.mat.emissive.copy(l.mat.color);
+      (neg ? negColor : posColor)(Math.min(1, Math.max(0, state.soc + 0.3 * trend)), s.uFresh.value); s.uMix.value = Math.min(1, Math.abs(trend)) * 0.75; s.uTime.value = time * 0.4 + phase * 0.9;
+    });
     const o = state.periphery;
     periphery.visible = o > 0.015;
-    for (const m of fadeMats) m.opacity = m.userData.baseOpacity * o;
+    if (o !== shownO) { shownO = o; for (const m of fadeMats) { m.opacity = m.userData.baseOpacity * o; if (m.userData.solid && canBeSolid) m.transparent = o < 0.999; } }
     halos.forEach(h => h.sprite.material.color.copy(h.id === 'tank_neg' ? cNeg : cPos));
-    tankLights.forEach(t => { t.light.color.copy(t.id === 'tank_neg' ? cNeg : cPos); t.light.intensity = 2.2 * o; });
+    tankLights.forEach(t => { t.light.color.copy(t.id === 'tank_neg' ? cNeg : cPos); t.light.intensity = 2.2 * o * tankShow * (state.view ? 0 : 1); });
     const co = (state.casing ?? 1) * (state.casingShow ?? 1);
     casing.visible = co > 0.015;
-    for (const m of casingMats) m.opacity = m.userData.baseOpacity * co;
-    const speed = state.flowSystem;
-    fans.forEach(f => { f.rotation.x += dt * 18 * speed; });
+    if (co !== shownC) { shownC = co; for (const m of casingMats) m.opacity = m.userData.baseOpacity * co; }
+    fans.forEach(f => { f.rotation.x += dt * 14 * speed; });
     for (const f of flows) {
-      const c = f.side === 'neg' ? cNeg : cPos;
+      const c = f.side === 'neg' ? cNeg : cPos, u = f.pipeMat.userData.flow;
       f.pipeMat.color.copy(c).lerp(cTmp.set(0xffffff), 0.06); f.pipeMat.emissive.copy(c);
-      f.pm.color.copy(c).lerp(cTmp.set(0xffffff), 0.5); f.pm.opacity = speed * o;
-      if (speed * o < 0.01 || !parts.pipes.visible) { f.pts.visible = false; continue; }
-      f.pts.visible = true;
-      const arr = f.pts.geometry.attributes.position.array;
-      const adv = (time * 0.35 * speed) / f.len; // ≈ constant linear speed
-      for (let i = 0; i < f.off.length; i++) { const u = (f.off[i] + adv) % 1; f.curve.getPointAt(u, v); arr[i * 3] = v.x; arr[i * 3 + 1] = v.y; arr[i * 3 + 2] = v.z; }
-      f.pts.geometry.attributes.position.needsUpdate = true;
+      u.uPhase.value = phase; u.uFlow.value = smooth(0, 0.6, speed);
     }
   }
+  /** Call after the shaders are compiled: from then on fully visible parts are drawn as opaque, which is much cheaper. */
+  function allowOpaque() { canBeSolid = true; shownO = -1; }
   /** Show or hide a named sub-assembly (exploration lab). */
-  function setPart(name, visible) { if (parts[name]) parts[name].visible = visible; if (name === 'tanks') parts.lighting.children.forEach(c => { if (c.isSprite && halos.some(h => h.sprite === c) || c.isPointLight) c.visible = visible; }); }
-  return { group, pickables, update, labelSpecs, parts, setPart, curves, busbars, fixed };
+  function setPart(name, visible) { if (parts[name]) parts[name].visible = visible; if (name === 'tanks') { tankShow = visible ? 1 : 0; halos.forEach(h => { h.sprite.visible = visible; }); } }
+  return { group, lights, pickables, update, allowOpaque, labelSpecs, parts, setPart, curves, busbars, fixed };
 }

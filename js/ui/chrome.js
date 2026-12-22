@@ -75,7 +75,7 @@ export function mountChrome({ active = '', langHref = null, footer = true } = {}
       <nav class="footer__links" aria-label="${t('footer.links', 'Site')}"><a href="${homePath()}">${t('nav.home')}</a><a href="${pagePath('lab')}">${t('nav.lab')}</a><a href="${pagePath('simulator')}">${t('nav.simulator')}</a><a href="${pagePath('sizing')}">${t('nav.sizing')}</a><a href="${pagePath('compare')}">${t('nav.compare')}</a><a href="${pagePath('project')}">${t('nav.project')}</a><a href="${pagePath('learn')}">${t('nav.learn')}</a><a href="${pillarPath('references')}">${t('footer.sources', 'Sources')}</a><a href="https://github.com/RuibinRay/VRFB-Info" rel="noopener">${t('footer.repo', 'GitHub')}</a></nav></div>`;
   }
   // scroll progress under the top bar
-  const onScroll = () => { const h = document.documentElement; const p = h.scrollTop / Math.max(1, h.scrollHeight - h.clientHeight); header.style.setProperty('--progress', `${(p * 100).toFixed(1)}%`); };
+  const onScroll = () => { const h = document.documentElement; const p = h.scrollTop / Math.max(1, h.scrollHeight - h.clientHeight); header.style.setProperty('--progress', p.toFixed(4)); };
   window.addEventListener('scroll', onScroll, { passive: true }); onScroll();
   return header;
 }

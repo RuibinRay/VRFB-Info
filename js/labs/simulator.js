@@ -116,36 +116,40 @@ const rnd = (() => { let s = 7; return () => { s = (s * 16807) % 2147483647; ret
 const ions = { pos: Array.from({ length: 16 }, () => ({ x: rnd(), y: rnd(), th: rnd(), ph: rnd() * 6.28 })), neg: Array.from({ length: 16 }, () => ({ x: rnd(), y: rnd(), th: rnd(), ph: rnd() * 6.28 })) };
 const fibres = Array.from({ length: 70 }, () => ({ x: rnd(), y: rnd(), a: rnd() * Math.PI, l: 0.08 + rnd() * 0.12 }));
 const protons = Array.from({ length: 9 }, () => ({ y: rnd(), off: rnd() }));
-let phase = 0, flowPhase = 0, wob = 0, dirSmooth = 0;
-function fit() { const r = cv.getBoundingClientRect(), d = Math.min(2, window.devicePixelRatio || 1); cv.width = Math.round(r.width * d); cv.height = Math.round(r.height * d); ctx.setTransform(d, 0, 0, d, 0, 0); return { w: r.width, h: r.height }; }
+let phase = 0, flowPhase = 0, wob = 0, dirSmooth = 0, pump = 0, spin = 0;
+// The canvas is resized only when its box changes; doing it every frame reallocates it every frame
+const view = { w: 0, h: 0, on: true };
+function fit() { const w = cv.clientWidth, h = cv.clientHeight, d = Math.min(2, window.devicePixelRatio || 1); if (!w || !h) return; view.w = w; view.h = h; cv.width = Math.round(w * d); cv.height = Math.round(h * d); ctx.setTransform(d, 0, 0, d, 0, 0); }
+new ResizeObserver(() => { fit(); draw(0); }).observe(cv); fit();
+new IntersectionObserver(([e]) => { view.on = e.isIntersecting; }, { rootMargin: '80px' }).observe(cv);
 function roundRect(x, y, w, h, r) { ctx.beginPath(); ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r); ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath(); }
 function dots(pts, n, ph, color, r) { // moving dots along a polyline; ph in [0,1)
   const seg = []; let total = 0; for (let i = 1; i < pts.length; i++) { const d = Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]); seg.push(d); total += d; }
   ctx.fillStyle = color;
   for (let k = 0; k < n; k++) { let d = (((k / n + ph) % 1) + 1) % 1 * total, i = 0; while (i < seg.length - 1 && d > seg[i]) { d -= seg[i]; i++; } const f = seg[i] ? d / seg[i] : 0; ctx.beginPath(); ctx.arc(pts[i][0] + (pts[i + 1][0] - pts[i][0]) * f, pts[i][1] + (pts[i + 1][1] - pts[i][1]) * f, r, 0, 6.28); ctx.fill(); }
 }
-function line(pts, color, width, dash = []) { ctx.strokeStyle = color; ctx.lineWidth = width; ctx.lineJoin = 'round'; ctx.setLineDash(dash); ctx.beginPath(); pts.forEach((p, i) => (i ? ctx.lineTo(p[0], p[1]) : ctx.moveTo(p[0], p[1]))); ctx.stroke(); ctx.setLineDash([]); }
+function line(pts, color, width, dash = [], offset = 0) { ctx.lineDashOffset = offset; ctx.strokeStyle = color; ctx.lineWidth = width; ctx.lineJoin = 'round'; ctx.setLineDash(dash); ctx.beginPath(); pts.forEach((p, i) => (i ? ctx.lineTo(p[0], p[1]) : ctx.moveTo(p[0], p[1]))); ctx.stroke(); ctx.setLineDash([]); }
 function arrow(x0, y, x1, color, label, above) {
   ctx.strokeStyle = color; ctx.fillStyle = color; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(x0, y); ctx.lineTo(x1, y); ctx.stroke();
   const d = Math.sign(x1 - x0); ctx.beginPath(); ctx.moveTo(x1, y); ctx.lineTo(x1 - d * 9, y - 5); ctx.lineTo(x1 - d * 9, y + 5); ctx.closePath(); ctx.fill();
   ctx.textAlign = 'center'; ctx.textBaseline = above ? 'bottom' : 'top'; ctx.fillText(label, (x0 + x1) / 2, y + (above ? -5 : 5));
 }
 function draw(dt) {
-  const { w, h } = fit(); ctx.clearRect(0, 0, w, h);
+  const { w, h } = view; if (!w) return; ctx.clearRect(0, 0, w, h);
   const soc = sim.s.soc, live = running ? mode : 0;
-  dirSmooth += (live - dirSmooth) * Math.min(1, dt * 4);
-  if (!reduced) { phase += dt * dirSmooth * 0.22; flowPhase += dt * 0.12; wob += dt; }
+  dirSmooth = live + (dirSmooth - live) * Math.exp(-dt * 4); pump = +running + (pump - +running) * Math.exp(-dt * 3); // current and pumps ease in and out
+  if (!reduced) { phase += dt * dirSmooth * 0.22; flowPhase += dt * 0.24 * pump; wob += dt; spin += dt * 5 * pump; }
   const small = w < 520; const fs = small ? 10 : 12;
   ctx.font = `${fs}px Inter, "PingFang SC", "Microsoft YaHei", system-ui, sans-serif`;
   const X = (f) => f * w, Y = (f) => f * h;
   const cPos = electrolyteColor('pos', soc), cNeg = electrolyteColor('neg', soc);
+  const labels = []; // drawn last, on a dark backing, so pipes never run through the words
   const tank = (x0, side, color, name) => {
     const x = X(x0), y = Y(0.34), tw = X(0.17), th = Y(0.5);
     ctx.fillStyle = 'rgba(255,255,255,0.05)'; roundRect(x, y, tw, th, 10); ctx.fill();
     ctx.save(); roundRect(x, y, tw, th, 10); ctx.clip(); ctx.fillStyle = color; ctx.globalAlpha = 0.9; ctx.fillRect(x, y + th * 0.14 + Math.sin(wob * 1.4 + (side === 'pos' ? 0 : 2)) * 1.5, tw, th); ctx.restore();
     ctx.strokeStyle = 'rgba(200,215,235,0.55)'; ctx.lineWidth = 1.5; roundRect(x, y, tw, th, 10); ctx.stroke();
-    ctx.fillStyle = '#e8edf5'; ctx.textAlign = 'center'; ctx.textBaseline = 'top'; ctx.fillText(name, x + tw / 2, y + th + 6);
-    ctx.fillStyle = '#8291a8'; ctx.fillText(side === 'pos' ? `VO₂⁺ ${Math.round(soc * 100)} % · VO²⁺ ${Math.round((1 - soc) * 100)} %` : `V²⁺ ${Math.round(soc * 100)} % · V³⁺ ${Math.round((1 - soc) * 100)} %`, x + tw / 2, y + th + 8 + fs);
+    labels.push([name, x + tw / 2, y + th + 6 + fs / 2, '#e8edf5'], [side === 'pos' ? `VO₂⁺ ${Math.round(soc * 100)} % · VO²⁺ ${Math.round((1 - soc) * 100)} %` : `V²⁺ ${Math.round(soc * 100)} % · V³⁺ ${Math.round((1 - soc) * 100)} %`, x + tw / 2, y + th + 11 + fs * 1.5, '#a9b6c9']);
   };
   tank(0.03, 'pos', cPos, L('v.tankPos')); tank(0.80, 'neg', cNeg, L('v.tankNeg'));
   // cell
@@ -165,33 +169,35 @@ function draw(dt) {
   ctx.fillStyle = '#ffffff';
   protons.forEach(p => { const u = (((p.off - phase * 0.9) % 1) + 1) % 1; const span = X(0.12); ctx.globalAlpha = Math.abs(dirSmooth) * Math.sin(u * Math.PI); ctx.beginPath(); ctx.arc(mid - span / 2 + u * span, cy0 + 12 + p.y * (cy1 - cy0 - 24), small ? 2 : 2.6, 0, 6.28); ctx.fill(); });
   ctx.globalAlpha = 1;
-  ctx.fillStyle = '#e8edf5'; ctx.textAlign = 'center'; ctx.textBaseline = 'bottom';
-  ctx.fillText(L('v.pos'), (cx0 + mid) / 2, cy0 - 8); ctx.fillText(L('v.neg'), (cx1 + mid) / 2, cy0 - 8);
-  ctx.fillStyle = '#8291a8'; ctx.textBaseline = 'top'; ctx.fillText(L('v.membrane'), mid, cy1 + 6); ctx.fillText('H⁺', mid, cy1 + 8 + fs);
+  labels.push([L('v.pos'), (cx0 + mid) / 2, cy0 + 8 + fs / 2, '#e8edf5'], [L('v.neg'), (cx1 + mid) / 2, cy0 + 8 + fs / 2, '#e8edf5'], [L('v.membrane'), mid, cy1 + 6 + fs / 2, '#a9b6c9'], ['H⁺', mid, cy1 + 11 + fs * 1.5, '#ffffff']);
   // pipes (flow direction never changes)
   const pipes = [
     [[X(0.115), Y(0.84)], [X(0.115), Y(0.93)], [X(0.40), Y(0.93)], [X(0.40), cy1]], [[X(0.40), cy0], [X(0.40), Y(0.27)], [X(0.115), Y(0.27)], [X(0.115), Y(0.34)]],
     [[X(0.885), Y(0.84)], [X(0.885), Y(0.93)], [X(0.60), Y(0.93)], [X(0.60), cy1]], [[X(0.60), cy0], [X(0.60), Y(0.27)], [X(0.885), Y(0.27)], [X(0.885), Y(0.34)]],
   ];
-  pipes.forEach((p, i) => { const c = i < 2 ? cPos : cNeg; line(p, 'rgba(200,215,235,0.25)', 7); line(p, c, 4); if (running) dots(p, 6, flowPhase * 2, 'rgba(255,255,255,0.85)', 1.8); });
+  pipes.forEach((p, i) => { const c = i < 2 ? cPos : cNeg; line(p, 'rgba(200,215,235,0.25)', 7); line(p, c, 4); if (pump > 0.02) { ctx.globalAlpha = pump; line(p, 'rgba(255,255,255,0.75)', 2, [9, 17], -flowPhase * 150); ctx.globalAlpha = 1; } });
   [[X(0.24), Y(0.93)], [X(0.76), Y(0.93)]].forEach(([px, py], i) => { ctx.fillStyle = '#1b2433'; ctx.strokeStyle = i ? cNeg : cPos; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(px, py, small ? 8 : 11, 0, 6.28); ctx.fill(); ctx.stroke();
-    ctx.save(); ctx.translate(px, py); ctx.rotate(running ? wob * 5 : 0); ctx.strokeStyle = '#c9ced4'; ctx.beginPath(); ctx.moveTo(-6, 0); ctx.lineTo(6, 0); ctx.moveTo(0, -6); ctx.lineTo(0, 6); ctx.stroke(); ctx.restore(); });
+    ctx.save(); ctx.translate(px, py); ctx.rotate(spin); ctx.strokeStyle = '#c9ced4'; ctx.beginPath(); ctx.moveTo(-6, 0); ctx.lineTo(6, 0); ctx.moveTo(0, -6); ctx.lineTo(0, 6); ctx.stroke(); ctx.restore(); });
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  labels.forEach(([text, x, y, color]) => { const half = ctx.measureText(text).width / 2 + 5, cx = Math.min(w - half, Math.max(half, x)); ctx.fillStyle = 'rgb(10,16,28)'; roundRect(cx - half, y - fs / 2 - 2, half * 2, fs + 4, 4); ctx.fill(); ctx.fillStyle = color; ctx.fillText(text, cx, y); });
   // external circuit
   const wy = Y(0.12), wire = [[cx0 - 3.5, cy0 - 4], [cx0 - 3.5, wy], [cx1 + 3.5, wy], [cx1 + 3.5, cy0 - 4]];
   line(wire, '#c9773a', 3);
   if (Math.abs(dirSmooth) > 0.02) { ctx.globalAlpha = Math.abs(dirSmooth); dots(wire, 12, -phase * 1.6, '#26d9e3', small ? 2.4 : 3.2); ctx.globalAlpha = 1; } // discharge: e⁻ travel right → left
   const dw = X(0.16), dh = Y(0.12); ctx.fillStyle = '#131b2b'; ctx.strokeStyle = live > 0 ? '#26d9e3' : live < 0 ? '#ffb347' : '#5b6677'; ctx.lineWidth = 2; roundRect(mid - dw / 2, wy - dh / 2, dw, dh, 8); ctx.fill(); ctx.stroke();
   ctx.fillStyle = ctx.strokeStyle; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(L(live > 0 ? 'v.source' : live < 0 ? 'v.load' : 'v.open'), mid, wy);
-  if (live) {
+  if (Math.abs(dirSmooth) > 0.05) { // fade with the current, and turn round as it passes through zero
+    const flowing = Math.sign(dirSmooth); ctx.globalAlpha = Math.min(1, Math.abs(dirSmooth));
     const ax0 = mid + dw / 2 + 10, ax1 = cx1 - 6, bx0 = cx0 + 6, bx1 = mid - dw / 2 - 10;
     // electrons leave the negative (right) electrode on discharge; conventional current is the opposite direction
-    if (live < 0) { arrow(ax1, wy - 12, ax0, '#26d9e3', 'e⁻', true); arrow(bx0, wy - 12, bx1, '#ff9b2f', 'I', true); }
+    if (flowing < 0) { arrow(ax1, wy - 12, ax0, '#26d9e3', 'e⁻', true); arrow(bx0, wy - 12, bx1, '#ff9b2f', 'I', true); }
     else { arrow(ax0, wy - 12, ax1, '#26d9e3', 'e⁻', true); arrow(bx1, wy - 12, bx0, '#ff9b2f', 'I', true); }
+    ctx.globalAlpha = 1;
   }
 }
 
 // --- loop ------------------------------------------------------------------------------------
-let last = performance.now(), acc = 0, chartAcc = 0;
+let last = performance.now(), acc = 0, chartAcc = 0, chartTick = 0;
 function frame(now) {
   const dt = Math.min(0.1, (now - last) / 1000); last = now;
   if (running && mode) {
@@ -205,9 +211,9 @@ function frame(now) {
       sync();
     }
     drawReadouts(sim.snapshot(running ? mode : 0));
-    chartAcc += dt; if (chartAcc > 0.25) { chartAcc = 0; drawCharts(); drawSteps(); }
+    chartAcc += dt; if (chartAcc > 0.1) { chartAcc = 0; drawCharts(); if (++chartTick % 3 === 0) drawSteps(); }
   }
-  draw(dt);
+  if (view.on) draw(dt);
   requestAnimationFrame(frame);
 }
 reset();

@@ -6,6 +6,7 @@
 import { init as initI18n, t, tf, num, getLang, pagePath, pillarPath } from '../i18n/index.js';
 import { mountChrome } from '../ui/chrome.js';
 import { initGlossary, autoLink } from '../ui/glossary.js';
+import { revealOnScroll } from '../ui/reveal.js';
 import { toCSV, toXLSX, download, MIME } from '../sim/exporters.js';
 import { makeReport } from '../ui/report.js';
 
@@ -16,6 +17,7 @@ export async function boot(active) {
   mountChrome({ active });
   initGlossary(t('learn.glossary', {}));
   document.querySelectorAll('[data-autolink]').forEach(el => autoLink(el, 8));
+  requestAnimationFrame(() => revealOnScroll('.pane'));
   return (k, f = '') => t(`labs.${active}.${k}`, f);
 }
 

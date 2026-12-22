@@ -4,6 +4,7 @@
 @import url("i18n.css");
 @import url("kit.css");
 :root {
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1); --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
   --bg: #070a10;
   --bg-2: #0d1320;
   --bg-3: #141c2c;
@@ -64,7 +65,7 @@ sub, sup { line-height: 0; }
   backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
   pointer-events: auto;
 }
-.topbar::after { content: ""; position: absolute; left: 0; bottom: 0; height: 2px; width: var(--progress, 0%); background: linear-gradient(90deg, var(--cyan), var(--orange)); transition: width 80ms linear; }
+.topbar::after { content: ""; position: absolute; left: 0; bottom: 0; height: 2px; width: 100%; transform: scaleX(var(--progress, 0)); transform-origin: left; background: linear-gradient(90deg, var(--cyan), var(--orange)); }
 .brand { display: flex; align-items: center; gap: 10px; color: var(--fg); font-family: var(--font-display); font-weight: 700; letter-spacing: 0.02em; }
 .brand:hover { text-decoration: none; }
 .brand__mark { width: 28px; height: 28px; }
@@ -74,7 +75,7 @@ sub, sup { line-height: 0; }
 .nav a:hover, .nav a[aria-current="page"] { background: rgba(255,255,255,0.07); color: var(--fg); text-decoration: none; }
 .nav-toggle { display: none; background: none; border: 1px solid var(--line); color: var(--fg); border-radius: 10px; width: 42px; height: 42px; cursor: pointer; }
 @media (max-width: 900px) {
-  .nav { position: fixed; top: var(--nav-h); right: var(--gutter); flex-direction: column; background: var(--bg-2); border: 1px solid var(--line); border-radius: var(--radius); padding: 10px; min-width: 200px; box-shadow: 0 20px 60px rgba(0,0,0,0.5); transform: translateY(-8px); opacity: 0; pointer-events: none; transition: 180ms; }
+  .nav { position: fixed; top: var(--nav-h); right: var(--gutter); flex-direction: column; background: var(--bg-2); border: 1px solid var(--line); border-radius: var(--radius); padding: 10px; min-width: 200px; box-shadow: 0 20px 60px rgba(0,0,0,0.5); transform: translateY(-8px); opacity: 0; pointer-events: none; transition: opacity 160ms ease-out, transform 220ms var(--ease-out); }
   .nav.is-open { transform: none; opacity: 1; pointer-events: auto; }
   .nav-toggle { display: inline-flex; align-items: center; justify-content: center; }
 }
@@ -178,3 +179,13 @@ tr:last-child td { border-bottom: 0; }
 .pillar-nav a { border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px; color: var(--fg); background: rgba(255,255,255,0.02); }
 .pillar-nav a:hover { text-decoration: none; border-color: rgba(255,255,255,0.3); }
 .pillar-nav small { display: block; color: var(--muted); font-size: 0.75rem; letter-spacing: 0.1em; text-transform: uppercase; margin-bottom: 4px; }
+
+/* Sections rise in once as they come into view (js/ui/reveal.js) */
+.rv { opacity: 0; transform: translateY(22px); }
+.rv.rv-in { opacity: 1; transform: none; transition: opacity 520ms ease-out var(--rd, 0ms), transform 720ms var(--ease-out) var(--rd, 0ms); }
+@media print { .rv { opacity: 1; transform: none; } }
+/* Moving between pages cross-fades where the browser supports it */
+@media (prefers-reduced-motion: no-preference) {
+  @view-transition { navigation: auto; }
+  ::view-transition-old(root), ::view-transition-new(root) { animation-duration: 220ms; }
+}

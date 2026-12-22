@@ -61,8 +61,9 @@ css/
   i18n.css      language switcher and CJK typography
 js/
   main.js                 the journey: builds the world, wires the UI, render loop
-  core/                   state.js (single scroll-driven state) · scene.js · rig.js · timeline.js
-  models/                 stack.js · system.js · micro.js · grid.js · shapes.js · textures.js · materials.js
+  core/                   state.js (single scroll-driven state) · timeline.js · journey.js (scroll → time)
+                          path.js (camera path, spring) · rig.js · scene.js · highlight.js
+  models/                 stack.js · system.js · micro.js · reaction.js · flow.js · grid.js · shapes.js · textures.js · materials.js
   sim/                    PURE, TESTED MODELS (also run in Node)
     constants.js          physical constants, reaction definitions, oxidation-state colours
     electrochem.js        Nernst OCV, half-cell potentials, polarisation, energy density
@@ -77,8 +78,9 @@ js/
                           icons.js · progress.js · main.js (course hub)
   ui/                     chrome.js (top bar + footer) · level.js · glossary.js · equation.js · quiz.js
                           report.js (PDF layout) · labels.js · panel.js · captions.js · picker.js
+                          gauges.js · reveal.js
   calc/                   chart.js (line, bar, tornado) and the four chapter calculators
-  data/components.js      component specifications (English)
+  data/                   components.js (specifications, English) · journey.js (steps, gauges, the grid day)
   i18n/                   index.js (runtime) · en/es/zh.js (journey + navigation)
                           labs.<lang>.js · learn.<lang>.js · components.<lang>.js
   pillar.js               behaviour of the generated chapter pages
@@ -93,10 +95,15 @@ CHANGELOG.md
 
 **One state, one timeline.** `js/core/timeline.js` builds a single GSAP timeline whose tweens write into
 `state` (camera pose, explode fraction, iris, reaction progress, current direction, state of charge, site
-visibility…). ScrollTrigger scrubs it against `#scroll-track`, so scrolling backwards replays everything in
-reverse. Models read `state` every frame and keep no progress of their own. Chapter lengths are the `--vh`
-custom properties on each `.chapter` in `index.html`. From the console, `__vrfb.seek('plant', 0.5)` jumps to
-the middle of a chapter.
+visibility…). `js/core/journey.js` moves the timeline with the scroll position through a critically damped
+spring (`js/core/path.js`), so scrolling backwards replays everything in reverse and motion is the same at any
+frame rate. The camera follows a smooth orbit path through the keyframes in `timeline.js`. Models read `state`
+every frame and keep no progress of their own. Chapter lengths are the `--vh` custom properties on each
+`.chapter` in `index.html`. From the console, `__vrfb.seek('plant', 0.5)` jumps to the middle of a chapter.
+
+**Explanations in steps.** `js/data/journey.js` says at which point of a chapter each step starts, which
+component it highlights and which live gauge it shows. The words are in `chapters.<name>.beats` in each
+`js/i18n/<lang>.js`; the first step is the chapter's own paragraph. `tests/motion.test.mjs` fails if they differ.
 
 **Models are separate from pages.** Everything numerical lives in `js/sim/` as pure functions. Pages read
 inputs, call the model and draw. That is what makes the calculations testable and reusable: the chapter

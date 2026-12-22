@@ -8,11 +8,11 @@
 .nav { align-items: center; }
 .nav a, .nav__top { white-space: nowrap; }
 .nav__group { position: relative; }
-.nav__top { display: inline-flex; align-items: center; gap: 6px; background: none; border: 0; color: var(--fg-2); padding: 8px 12px; border-radius: 999px; font: inherit; font-size: 0.9rem; cursor: pointer; transition: background 150ms, color 150ms; }
+.nav__top { display: inline-flex; align-items: center; gap: 6px; background: none; border: 0; color: var(--fg-2); padding: 8px 12px; border-radius: 999px; font: inherit; font-size: 0.9rem; cursor: pointer; transition: background-color 150ms ease-out, color 150ms; }
 .nav__top svg { width: 10px; height: 10px; transition: transform 180ms; }
 .nav__group:hover .nav__top, .nav__group.is-open .nav__top, .nav__group.is-current .nav__top { background: rgba(255,255,255,0.07); color: var(--fg); }
 .nav__group.is-open .nav__top svg { transform: rotate(180deg); }
-.nav__menu { position: absolute; top: calc(100% + 8px); left: 0; min-width: 250px; display: grid; gap: 2px; padding: 8px; background: rgba(13,19,32,0.97); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: 0 24px 60px rgba(0,0,0,0.55); opacity: 0; transform: translateY(-6px); pointer-events: none; transition: opacity 160ms, transform 160ms; z-index: 5; }
+.nav__menu { position: absolute; top: calc(100% + 8px); left: 0; min-width: 250px; display: grid; gap: 2px; padding: 8px; background: rgba(13,19,32,0.97); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: 0 24px 60px rgba(0,0,0,0.55); opacity: 0; transform: translateY(-6px); pointer-events: none; transition: opacity 160ms ease-out, transform 220ms var(--ease-out); z-index: 5; }
 .nav__menu::before { content: ""; position: absolute; left: 0; right: 0; top: -10px; height: 10px; }
 .nav__group.is-open .nav__menu { opacity: 1; transform: none; pointer-events: auto; }
 @media (hover: hover) and (min-width: 901px) { .nav__group:hover .nav__menu, .nav__group:focus-within .nav__menu { opacity: 1; transform: none; pointer-events: auto; } }
@@ -58,7 +58,7 @@ body[data-level="intermediate"] .only-b, body[data-level="advanced"] .only-b, bo
 .chip i { width: 8px; height: 8px; border-radius: 50%; background: currentColor; }
 .chip--model { color: var(--cyan); } .chip--concept { color: var(--violet); } .chip--illustrative { color: var(--orange); } .chip--measured { color: var(--green); } .chip--claim { color: var(--yellow); }
 .toggle { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 0; font-size: 0.88rem; color: var(--fg-2); cursor: pointer; }
-.toggle input { appearance: none; -webkit-appearance: none; width: 38px; height: 22px; border-radius: 999px; background: rgba(255,255,255,0.12); position: relative; cursor: pointer; flex: none; transition: background 160ms; margin: 0; }
+.toggle input { appearance: none; -webkit-appearance: none; width: 38px; height: 22px; border-radius: 999px; background: rgba(255,255,255,0.12); position: relative; cursor: pointer; flex: none; transition: background-color 160ms ease-out; margin: 0; }
 .toggle input::after { content: ""; position: absolute; top: 3px; left: 3px; width: 16px; height: 16px; border-radius: 50%; background: var(--fg); transition: transform 160ms; }
 .toggle input:checked { background: var(--accent); }
 .toggle input:checked::after { transform: translateX(16px); background: #06141a; }
@@ -108,7 +108,7 @@ body[data-level="intermediate"] .only-b, body[data-level="advanced"] .only-b, bo
 /* Clickable equations ---------------------------------------------------------- */
 .eq-live { background: var(--bg-2); border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px; margin: 14px 0; }
 .eq-live__line { font-family: var(--font-mono); font-size: 1.05rem; line-height: 2; overflow-x: auto; white-space: nowrap; color: var(--fg); }
-.eq-sym { font: inherit; background: color-mix(in srgb, var(--accent) 12%, transparent); border: 1px solid color-mix(in srgb, var(--accent) 35%, transparent); color: var(--fg); border-radius: 6px; padding: 1px 6px; cursor: pointer; transition: background 140ms; }
+.eq-sym { font: inherit; background: color-mix(in srgb, var(--accent) 12%, transparent); border: 1px solid color-mix(in srgb, var(--accent) 35%, transparent); color: var(--fg); border-radius: 6px; padding: 1px 6px; cursor: pointer; transition: background-color 140ms ease-out; }
 .eq-sym:hover, .eq-sym[aria-pressed="true"] { background: color-mix(in srgb, var(--accent) 35%, transparent); }
 .eq-live__hint { font-size: 0.74rem; color: var(--muted); margin-top: 4px; }
 .eq-live__info { margin-top: 10px; padding: 10px 12px; border-radius: 10px; background: rgba(255,255,255,0.04); border: 1px solid var(--line); font-size: 0.9rem; color: var(--fg-2); min-height: 48px; }
@@ -117,7 +117,7 @@ body[data-level="intermediate"] .only-b, body[data-level="advanced"] .only-b, bo
 
 /* Glossary -------------------------------------------------------------------- */
 .term { border-bottom: 1px dashed color-mix(in srgb, var(--accent) 70%, transparent); cursor: help; font-style: normal; }
-.gloss-tip { position: fixed; z-index: 90; max-width: 320px; background: rgba(13,19,32,0.98); border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; box-shadow: 0 20px 50px rgba(0,0,0,0.6); font-size: 0.86rem; color: var(--fg-2); pointer-events: none; opacity: 0; transform: translateY(4px); transition: opacity 120ms, transform 120ms; }
+.gloss-tip { position: fixed; z-index: 90; max-width: 320px; background: rgba(13,19,32,0.98); border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; box-shadow: 0 20px 50px rgba(0,0,0,0.6); font-size: 0.86rem; color: var(--fg-2); pointer-events: none; opacity: 0; transform: translateY(4px); transition: opacity 140ms ease-out, transform 200ms var(--ease-out); }
 .gloss-tip.is-on { opacity: 1; transform: none; }
 .gloss-tip b { display: block; color: var(--fg); font-family: var(--font-display); margin-bottom: 2px; }
 .gloss-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 12px; }
@@ -157,3 +157,18 @@ body[data-level="intermediate"] .only-b, body[data-level="advanced"] .only-b, bo
 
 .skip { position: fixed; left: 12px; top: -60px; z-index: 200; background: var(--cyan); color: #04141a; padding: 10px 14px; border-radius: 10px; font-weight: 600; transition: top 120ms; }
 .skip:focus { top: 12px; text-decoration: none; }
+
+/* Accordions open and close smoothly where the browser can animate to their natural height */
+@supports (interpolate-size: allow-keywords) {
+  @media (prefers-reduced-motion: no-preference) {
+    :root { interpolate-size: allow-keywords; }
+    details::details-content { height: 0; opacity: 0; overflow: clip; transition: height 280ms var(--ease-out), opacity 200ms ease-out, content-visibility 280ms allow-discrete; }
+    details[open]::details-content { height: auto; opacity: 1; }
+  }
+}
+
+/* A lesson that has just been opened rises into place */
+@media (prefers-reduced-motion: no-preference) {
+  [data-kit]:not([hidden]) { animation: kit-in 360ms var(--ease-out); }
+  @keyframes kit-in { from { opacity: 0; transform: translateY(14px); } }
+}

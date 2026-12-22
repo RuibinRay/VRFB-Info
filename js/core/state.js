@@ -1,6 +1,6 @@
 /** Single source of truth driven by the scroll timeline; models read it every frame. */
 export const state = {
-  cam: { px: 4.6, py: 8.5, pz: 30, tx: -3.4, ty: 0.3, tz: -1.5, fov: 40 }, // opening wide shot of the installation
+  cam: { px: 4.6, py: 8.5, pz: 30, tx: -3.4, ty: 0.3, tz: -1.5, fov: 40, sx: 0, sy: 0 }, // written by the camera path
   sway: 1,        // slow camera drift amount
   explode: 0,     // stack 0 = compact, 1 = exploded
   periphery: 1,   // tanks/pumps/pipes opacity
@@ -11,6 +11,9 @@ export const state = {
   iris: 0,        // dark iris overlay
   reaction: 0,    // micro scene: 0 = ions charged … 1 = ions discharged
   microDir: 1,    // micro scene: +1 discharge direction, −1 charge direction
+  hero: 0,        // micro scene: the enlarged reaction event, 0 = before … 4 = after (see js/models/reaction.js)
+  tags: 0,        // name tags on the particles of that event
+  hour: 11,       // time of day: sun, sky and the town's lights
   flowCell: 0,    // serpentine flow particles
   reveal: 0,      // slides layers off the centre flow field so the camera can see it
   flowSystem: 0,  // pipe flow + pump rotation

@@ -24,7 +24,6 @@
   }
   </script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js"></script>
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/ScrollTrigger.min.js"></script>
 </head>
 <body class="home">
 
@@ -34,6 +33,8 @@
 
   <div class="poster" aria-hidden="true"></div>
   <canvas id="stage" aria-label="3D model of a vanadium redox flow battery installation that responds to scrolling"></canvas>
+  <div class="sky" id="dusk"></div>
+  <div class="sky" id="night"></div>
   <div class="iris" id="iris"></div>
   <div class="labels" id="labels"></div>
 
@@ -43,7 +44,7 @@
 
   <main id="scroll-track" class="scroll-track">
 
-    <section class="chapter" data-chapter="hero" data-title="Installation" style="--vh:170">
+    <section class="chapter" data-chapter="hero" data-title="Installation" style="--vh:150">
       <div class="chapter__sticky">
         <div class="caption caption--hero">
           <div class="eyebrow" data-i18n="hero.eyebrow">Interactive scientific documentary</div>
@@ -59,7 +60,7 @@
       </div>
     </section>
 
-    <section class="chapter" data-chapter="approach" data-title="Fly in" style="--vh:150">
+    <section class="chapter" data-chapter="approach" data-title="Fly in" style="--vh:200">
       <div class="chapter__sticky">
         <div class="caption caption--right caption--glass">
           <div class="eyebrow" data-i18n="chapters.approach.eyebrow">01 · Power and energy, separated</div>
@@ -71,7 +72,7 @@
       </div>
     </section>
 
-    <section class="chapter" data-chapter="plant" data-title="Tanks & pumps" style="--vh:220">
+    <section class="chapter" data-chapter="plant" data-title="Tanks & pumps" style="--vh:300">
       <div class="chapter__sticky">
         <div class="caption caption--glass caption--bottom">
           <div class="eyebrow" data-i18n="chapters.plant.eyebrow">02 · Tanks, pumps and pipes</div>
@@ -84,7 +85,7 @@
       </div>
     </section>
 
-    <section class="chapter" data-chapter="pipe" data-title="Electrolyte loops" style="--vh:160">
+    <section class="chapter" data-chapter="pipe" data-title="Electrolyte loops" style="--vh:260">
       <div class="chapter__sticky">
         <div class="caption caption--glass">
           <div class="eyebrow" data-i18n="chapters.pipe.eyebrow">03 · Follow the electrolyte</div>
@@ -96,7 +97,7 @@
       </div>
     </section>
 
-    <section class="chapter" data-chapter="explode" data-title="Anatomy" style="--vh:200">
+    <section class="chapter" data-chapter="explode" data-title="Anatomy" style="--vh:320">
       <div class="chapter__sticky">
         <div class="caption caption--glass">
           <div class="eyebrow" data-i18n="chapters.explode.eyebrow">04 · Anatomy of a cell</div>
@@ -109,7 +110,7 @@
       </div>
     </section>
 
-    <section class="chapter" data-chapter="flowcell" data-title="Flow field" style="--vh:180">
+    <section class="chapter" data-chapter="flowcell" data-title="Flow field" style="--vh:220">
       <div class="chapter__sticky">
         <div class="caption caption--right caption--glass">
           <div class="eyebrow" data-i18n="chapters.flowcell.eyebrow">05 · The flow field</div>
@@ -121,9 +122,9 @@
       </div>
     </section>
 
-    <section class="chapter" data-chapter="dive" data-title="Into the felt" style="--vh:150">
+    <section class="chapter" data-chapter="dive" data-title="Into the felt" style="--vh:160">
       <div class="chapter__sticky">
-        <div class="caption caption--center">
+        <div class="caption caption--glass">
           <div class="eyebrow" data-i18n="chapters.dive.eyebrow">06 · Going microscopic</div>
           <h2 data-i18n="chapters.dive.h2">Into the felt.</h2>
           <p data-i18n="chapters.dive.p">The electrode is a mat of carbon fibres.</p>
@@ -133,7 +134,7 @@
       </div>
     </section>
 
-    <section class="chapter" data-chapter="micro" data-title="Discharge" style="--vh:240">
+    <section class="chapter" data-chapter="micro" data-title="Discharge" style="--vh:460">
       <div class="chapter__sticky">
         <div class="caption caption--glass caption--bottom">
           <div class="eyebrow" data-i18n="chapters.micro.eyebrow">07 · Discharge</div>
@@ -147,7 +148,7 @@
       </div>
     </section>
 
-    <section class="chapter" data-chapter="charge" data-title="Charge" style="--vh:220">
+    <section class="chapter" data-chapter="charge" data-title="Charge" style="--vh:340">
       <div class="chapter__sticky">
         <div class="caption caption--glass caption--bottom">
           <div class="eyebrow" data-i18n="chapters.charge.eyebrow">08 · Charge</div>
@@ -161,7 +162,7 @@
       </div>
     </section>
 
-    <section class="chapter" data-chapter="rebuild" data-title="Reassembly" style="--vh:170">
+    <section class="chapter" data-chapter="rebuild" data-title="Reassembly" style="--vh:200">
       <div class="chapter__sticky">
         <div class="caption caption--glass">
           <div class="eyebrow" data-i18n="chapters.rebuild.eyebrow">09 · Back together</div>
@@ -173,7 +174,7 @@
       </div>
     </section>
 
-    <section class="chapter" data-chapter="grid" data-title="Solar & grid" style="--vh:220">
+    <section class="chapter" data-chapter="grid" data-title="Solar & grid" style="--vh:340">
       <div class="chapter__sticky">
         <div class="caption caption--glass">
           <div class="eyebrow" data-i18n="chapters.grid.eyebrow">10 · From the solar farm to the grid</div>

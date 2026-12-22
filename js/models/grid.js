@@ -1,4 +1,6 @@
 import * as THREE from 'three';
+import { sampleCurve } from './flow.js';
+import { smooth } from '../core/path.js';
 
 /**
  * The installation around the battery skid: a solar farm, rows of additional
@@ -8,12 +10,13 @@ import * as THREE from 'three';
  * state.grid      opacity of the whole site (1 in wide shots, 0 during close-ups)
  * state.flowSolar solar → battery stream (charging)
  * state.flowGrid  battery → grid stream (discharging)
+ * state.hour      time of day: the town's windows light up after sunset
  */
 export function buildGrid(M, opts = {}) {
   const group = new THREE.Group(); group.name = 'site'; group.visible = false;
   const mobile = !!opts.mobile;
   const fadeMats = [];
-  const fade = (m) => { m.transparent = true; m.userData.baseOpacity = m.opacity ?? 1; fadeMats.push(m); return m; };
+  const fade = (m) => { m.userData.solid = !m.transparent; m.transparent = true; m.userData.baseOpacity = m.opacity ?? 1; fadeMats.push(m); return m; };
   const mesh = (geo, mat, x = 0, y = 0, z = 0) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); group.add(m); return m; };
   const d = new THREE.Object3D();
 
@@ -89,36 +92,54 @@ export function buildGrid(M, opts = {}) {
   const fg = new THREE.BufferGeometry(); fg.setAttribute('position', new THREE.Float32BufferAttribute(fencePts, 3));
   group.add(new THREE.LineSegments(fg, fade(new THREE.LineBasicMaterial({ color: 0x6f7a8c, transparent: true, opacity: 0.7 }))));
 
+  // --- the town the line feeds: windows come on through the evening ------------------
+  const town = [], tr = (() => { let q = 11; return () => { q = (q * 16807) % 2147483647; return q / 2147483647; }; })();
+  const cvs = document.createElement('canvas'); cvs.width = 64; cvs.height = 128; const cx = cvs.getContext('2d'); cx.fillStyle = '#000'; cx.fillRect(0, 0, 64, 128);
+  for (let y = 0; y < 8; y++) for (let x = 0; x < 4; x++) { if (tr() < 0.22) continue; cx.fillStyle = ['#ffd9a0', '#ffc877', '#ffe9c9'][Math.floor(tr() * 3)]; cx.fillRect(5 + x * 15, 6 + y * 15, 9, 8); }
+  const winTex = new THREE.CanvasTexture(cvs); winTex.colorSpace = THREE.SRGBColorSpace;
+  const townMat = fade(new THREE.MeshStandardMaterial({ color: 0x4a566b, roughness: 0.8, metalness: 0.05, emissive: 0xffffff, emissiveMap: winTex, emissiveIntensity: 0 }));
+  const roofMat = fade(M.paint(0x2c3547));
+  for (let i = 0; i < (mobile ? 16 : 30); i++) { const w = 0.7 + tr() * 0.6, h = 0.7 + tr() * tr() * 3.2; town.push([14.6 + (i % 6) * 1.75 + (tr() - 0.5) * 0.6, h, -7.6 - Math.floor(i / 6) * 1.75 + (tr() - 0.5) * 0.5, w]); }
+  const blocks = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), [townMat, townMat, roofMat, roofMat, townMat, townMat], town.length);
+  town.forEach(([x, h, z, w], i) => { d.position.set(x, -1.2 + h / 2, z); d.rotation.set(0, 0, 0); d.scale.set(w, h, w); d.updateMatrix(); blocks.setMatrixAt(i, d.matrix); }); group.add(blocks);
+  const townGlow = opts.glow ? new THREE.Sprite(M.halo(0xffb866, 0)) : null; if (townGlow) { townGlow.position.set(19, 0.2, -9); townGlow.scale.set(17, 7, 1); group.add(townGlow); }
+
   // --- energy-flow streams ---------------------------------------------------------
-  const flows = [];
+  const flows = [], TAIL = 10;
   function flow(points, hex, n, key) {
     const curve = new THREE.CatmullRomCurve3(points.map(p => new THREE.Vector3(...p)));
     const pos = new Float32Array(n * 3); const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-    const pm = new THREE.PointsMaterial({ size: 0.24, map: opts.glow || null, color: hex, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, fog: false });
+    // each spark drags a fading tail, so the direction of the energy reads at a glance
+    const col = new Float32Array(n * 3), tint = new THREE.Color(hex); for (let i = 0; i < n; i++) { const k = (1 - (i % TAIL) / TAIL) ** 1.7; col[i * 3] = tint.r * k; col[i * 3 + 1] = tint.g * k; col[i * 3 + 2] = tint.b * k; } geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
+    const pm = new THREE.PointsMaterial({ size: 0.3, map: opts.glow || null, vertexColors: true, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, fog: false });
     const pts = new THREE.Points(geo, pm); pts.frustumCulled = false; group.add(pts);
     const lm = new THREE.LineBasicMaterial({ color: hex, transparent: true, opacity: 0 });
     group.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(curve.getPoints(48)), lm));
-    flows.push({ curve, pts, pm, lm, n, key });
+    flows.push({ path: sampleCurve(curve, 300), pts, pm, lm, n, key });
   }
-  const n = mobile ? 40 : 90;
+  const n = mobile ? 60 : 140;
   flow([[-16, 0.2, -1.5], [-11, 0.9, -0.6], [-7.6, 0.1, 0.4], [-4.6, 0.5, -0.9], [-1.6, 0.9, -2.0]], 0x26d9e3, n, 'flowSolar');
-  flow([[0.9, 0.9, -2.0], [4.2, 0.7, -1.9], [8.6, 0.6, -1.5], [10.6, 1.9, -1.5], [12.5, 2.7, -1.5], [19, 2.5, -1.5]], 0xff9b2f, n, 'flowGrid');
+  flow([[0.9, 0.9, -2.0], [4.2, 0.7, -1.9], [8.6, 0.6, -1.5], [10.6, 1.9, -1.5], [12.5, 2.7, -1.5], [15.6, 2.2, -1.9], [17.4, 1.9, -5.4], [17.8, 0.4, -7.4]], 0xff9b2f, n, 'flowGrid');
 
-  let time = 0; const v = new THREE.Vector3();
+  let time = 0, shown = -1, canBeSolid = false; const v = new THREE.Vector3();
   function update(state, dt) {
     const g = state.grid;
     group.visible = g > 0.001;
     if (!group.visible) return;
     time += dt;
-    for (const m of fadeMats) m.opacity = m.userData.baseOpacity * g;
+    if (g !== shown) { shown = g; for (const m of fadeMats) { m.opacity = m.userData.baseOpacity * g; if (m.userData.solid && canBeSolid) m.transparent = g < 0.999; } }
+    const night = smooth(17.2, 20, state.hour ?? 11); townMat.emissiveIntensity = 0.04 + 2.3 * night; if (townGlow) townGlow.material.opacity = 0.32 * night * g;
     for (const f of flows) {
       const a = (state[f.key] ?? 0) * g;
       f.pm.opacity = a; f.lm.opacity = 0.45 * a; f.pts.visible = a > 0.01;
       if (!f.pts.visible) continue;
       const arr = f.pts.geometry.attributes.position.array;
-      for (let i = 0; i < f.n; i++) { const u = (i / f.n + time * 0.1) % 1; f.curve.getPointAt(u, v); arr[i * 3] = v.x; arr[i * 3 + 1] = v.y; arr[i * 3 + 2] = v.z; }
+      const heads = f.n / TAIL, step = 0.17 / f.path.length;
+      for (let i = 0; i < f.n; i++) { const u = Math.floor(i / TAIL) / heads + time * 0.085 - (i % TAIL) * step; f.path.at(u, v); arr[i * 3] = v.x; arr[i * 3 + 1] = v.y; arr[i * 3 + 2] = v.z; }
       f.pts.geometry.attributes.position.needsUpdate = true;
     }
   }
-  return { group, update };
+  /** See buildSystem().allowOpaque. */
+  function allowOpaque() { canBeSolid = true; shown = -1; }
+  return { group, update, allowOpaque };
 }

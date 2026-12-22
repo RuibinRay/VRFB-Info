@@ -8,11 +8,14 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { env } from '../core/state.js';
 import { createScene } from '../core/scene.js';
+import { createHighlighter } from '../core/highlight.js';
+import { damp } from '../core/path.js';
 import { buildTextures } from '../models/textures.js';
 import { makeMaterials } from '../models/materials.js';
 import { buildStack } from '../models/stack.js';
 import { buildSystem } from '../models/system.js';
 import { buildGrid } from '../models/grid.js';
+import { sampleCurve } from '../models/flow.js';
 import { COMPONENTS, anatomyAnchor } from '../data/components.js';
 import { ocv, electrolyteColor } from '../sim/electrochem.js';
 import { init as initI18n, t, pillarPath } from '../i18n/index.js';
@@ -91,15 +94,21 @@ if (!gl) {
   scene.add(stack.group, system.group, site.group);
 
   const S = { explode: 0, reveal: 0, periphery: 1, casing: 1, casingShow: 1, flowSystem: 0, soc: 0.5, grid: 1, flowSolar: 0, flowGrid: 0 };
-  let mode = 0, flowOn = false, siteOn = true;
+  let mode = 0, flowOn = false, siteOn = true, explodeTo = 0; // the slider sets a target; the layers glide to it
 
   // --- camera -------------------------------------------------------------------
   const controls = new OrbitControls(camera, canvas);
   controls.enableDamping = true; controls.dampingFactor = 0.08; controls.minDistance = 0.5; controls.maxDistance = 60; controls.maxPolarAngle = Math.PI / 2 - 0.03; controls.zoomSpeed = 0.9;
   const VIEWS = { system: [[7.6, 4.4, 14.2], [0, 0.1, 0]], stack: [[1.9, 1.0, 3.1], [0, 0.05, 0]], cell: [[stack.anchors.membraneX + 0.9, 0.45, 2.2], [stack.anchors.membraneX, 0, 0]] };
   camera.position.set(...VIEWS.system[0]); controls.target.set(...VIEWS.system[1]);
-  let fly = null;
-  function flyTo(pos, target, dur = 1.1, then) { fly = { p0: camera.position.clone(), t0: controls.target.clone(), p1: new THREE.Vector3(...pos), t1: new THREE.Vector3(...target), t: 0, dur: env.reducedMotion ? 0.01 : dur, then }; }
+  // Camera flights orbit round the subject and zoom evenly, instead of cutting straight through the model
+  let fly = null; const sphA = new THREE.Spherical(), sphB = new THREE.Spherical(), off = new THREE.Vector3();
+  function flyTo(pos, target, dur = 1.25) {
+    const t1 = new THREE.Vector3(...target), p1 = new THREE.Vector3(...pos);
+    sphA.setFromVector3(off.copy(camera.position).sub(controls.target)); sphB.setFromVector3(off.copy(p1).sub(t1));
+    let d = sphB.theta - sphA.theta; while (d > Math.PI) d -= 2 * Math.PI; while (d < -Math.PI) d += 2 * Math.PI;
+    fly = { r0: Math.log(sphA.radius), r1: Math.log(sphB.radius), a0: sphA.theta, a1: sphA.theta + d, e0: sphA.phi, e1: sphB.phi, t0: controls.target.clone(), t1, t: 0, dur: env.reducedMotion ? 0.01 : dur };
+  }
   controls.addEventListener('start', () => { fly = null; stopTour(); });
   function fit() { const w = wrap.clientWidth, h = wrap.clientHeight; if (!w || !h) return; renderer.setSize(w, h, false); camera.aspect = w / h; camera.fov = 40; camera.updateProjectionMatrix(); }
   new ResizeObserver(fit).observe(wrap); fit();
@@ -116,17 +125,12 @@ if (!gl) {
   scene.traverse(o => { if (o.isLight) o.layers.enable(1); });
   system.fixed.children.slice(0, 3).forEach(o => o.layers.enable(1)); // ground, grid and pad stay visible in isolation
 
-  const tint = (meshes, hex, flag) => meshes.forEach(m => (Array.isArray(m.material) ? m.material : [m.material]).forEach(mat => {
-    if (!mat?.emissive) return;
-    if (hex === null) { if (mat.userData[flag]) { mat.emissive.setHex(0x000000); mat.userData[flag] = false; } }
-    else if (mat.emissive.getHex() === 0 || mat.userData.hot || mat.userData.sel) { mat.emissive.setHex(hex); mat.userData[flag] = true; }
-  }));
+  const glow = createHighlighter([stack.group, system.group]);
 
   actions.select = (id, focus = false) => {
-    if (selected && byId.has(selected)) tint(byId.get(selected), null, 'sel');
     if (isolated) actions.isolate(false, true);
     selected = id && COMPONENTS[id] ? id : null;
-    if (selected && byId.has(selected)) tint(byId.get(selected), 0x12464f, 'sel');
+    glow.focus(selected ? [selected] : null);
     renderInfo();
     if (selected) { if (matchMedia('(max-width: 860px)').matches) sheet('info'); if (focus) actions.focus(selected); }
   };
@@ -160,32 +164,33 @@ if (!gl) {
   canvas.addEventListener('pointermove', e => {
     if (e.pointerType !== 'mouse' || e.buttons) return; const now = performance.now(); if (now - lastMove < 60) return; lastMove = now;
     const id = cast(e); if (id === hotId) return;
-    if (hotId && hotId !== selected && byId.has(hotId)) tint(byId.get(hotId), null, 'hot');
     hotId = id; canvas.style.cursor = id ? 'pointer' : 'grab';
-    if (id && id !== selected && byId.has(id)) tint(byId.get(id), 0x1b4f58, 'hot');
+    glow.hoverId(id);
     tip.textContent = id ? ((translated && translated[id]?.name) || COMPONENTS[id]?.name || id) : (tourOn ? tip.textContent : L('tipDefault'));
   }, { passive: true });
 
   // --- particles: serpentine flow field + electrons on the busbars -------------------
-  const N = env.mobile ? 120 : 240;
-  const serpPos = new Float32Array(N * 3), serpGeo = new THREE.BufferGeometry(); serpGeo.setAttribute('position', new THREE.BufferAttribute(serpPos, 3));
-  const serpMat = new THREE.PointsMaterial({ size: 0.02, map: T.glow, color: 0xb08cff, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending });
+  const TAIL = 18, N = (env.mobile ? 12 : 24) * TAIL, serp = sampleCurve(stack.serpCurve, 900);
+  const serpPos = new Float32Array(N * 3), serpCol = new Float32Array(N * 3), serpGeo = new THREE.BufferGeometry();
+  for (let i = 0; i < N; i++) serpCol.fill((1 - (i % TAIL) / TAIL) ** 1.6, i * 3, i * 3 + 3);
+  serpGeo.setAttribute('position', new THREE.BufferAttribute(serpPos, 3)); serpGeo.setAttribute('color', new THREE.BufferAttribute(serpCol, 3));
+  const serpMat = new THREE.PointsMaterial({ size: 0.05, map: T.glow, color: 0xb08cff, vertexColors: true, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending });
   const serpPts = new THREE.Points(serpGeo, serpMat); serpPts.frustumCulled = false; scene.add(serpPts);
-  const serpLen = stack.serpCurve.getLength();
+  const busPaths = system.busbars.map(b => sampleCurve(b.curve, 160)), white = new THREE.Color(0xffffff);
   const EN = 28, ePos = new Float32Array(EN * 2 * 3), eGeo = new THREE.BufferGeometry(); eGeo.setAttribute('position', new THREE.BufferAttribute(ePos, 3));
   const eMat = new THREE.PointsMaterial({ size: 0.09, map: T.glow, color: 0x26d9e3, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending });
   const ePts = new THREE.Points(eGeo, eMat); ePts.frustumCulled = false; scene.add(ePts);
 
   // --- dock controls -------------------------------------------------------------------
   const explode = $('explode'), socIn = $('soc'), flow = $('flow');
-  explode.addEventListener('input', () => { S.explode = explode.value / 100; });
+  explode.addEventListener('input', () => { explodeTo = explode.value / 100; });
   socIn.addEventListener('input', () => { S.soc = socIn.value / 100; });
   flow.addEventListener('change', () => { flowOn = flow.checked; });
   $('modes').querySelectorAll('button').forEach(b => b.addEventListener('click', () => setMode(+b.dataset.mode)));
   function setMode(m) { mode = m; $('modes').querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String(+b.dataset.mode === m))); if (m) { flowOn = true; flow.checked = true; } }
   $('views').querySelectorAll('button').forEach(b => b.addEventListener('click', () => {
     const v = b.dataset.view; stopTour();
-    if (v === 'cell') { S.explode = 1; explode.value = 100; } else if (v === 'system') { S.explode = 0; explode.value = 0; }
+    if (v === 'cell') { explodeTo = 1; explode.value = 100; } else if (v === 'system') { explodeTo = 0; explode.value = 0; }
     flyTo(...VIEWS[v]);
   }));
   const layerVisible = { membrane: true, felt: true };
@@ -195,10 +200,11 @@ if (!gl) {
     else if (p === 'site') siteOn = c.checked;
     else if (p === 'pipes') { system.setPart('pipes', c.checked); system.setPart('instruments', c.checked); }
     else system.setPart(p, c.checked);
+    gl.invalidateShadows();
   }));
-  dock.querySelectorAll('[data-layer]').forEach(c => c.addEventListener('change', () => { layerVisible[c.dataset.layer] = c.checked; stack.layers.forEach(Ly => { if (Ly.type.startsWith(c.dataset.layer)) Ly.mesh.visible = c.checked; }); }));
+  dock.querySelectorAll('[data-layer]').forEach(c => c.addEventListener('change', () => { layerVisible[c.dataset.layer] = c.checked; stack.layers.forEach(Ly => { if (Ly.type.startsWith(c.dataset.layer)) Ly.mesh.visible = c.checked; }); gl.invalidateShadows(); }));
   $('reset').addEventListener('click', () => {
-    stopTour(); actions.select(null); setMode(0); flowOn = false; flow.checked = false; S.explode = 0; explode.value = 0; S.soc = 0.5; socIn.value = 50;
+    stopTour(); actions.select(null); setMode(0); flowOn = false; flow.checked = false; explodeTo = 0; explode.value = 0; S.soc = 0.5; socIn.value = 50;
     dock.querySelectorAll('[data-part],[data-layer]').forEach(c => { if (!c.checked) { c.checked = true; c.dispatchEvent(new Event('change')); } });
     flyTo(...VIEWS.system);
   });
@@ -214,7 +220,7 @@ if (!gl) {
   function stopTour() { if (!tourOn) return; tourOn = false; tourBtn.textContent = L('follow'); tip.textContent = L('tipDefault'); }
   tourBtn.addEventListener('click', () => {
     if (tourOn) return stopTour();
-    tourOn = true; tourStep = 0; tourBtn.textContent = L('tourStop'); flowOn = true; flow.checked = true; S.explode = 0; explode.value = 0;
+    tourOn = true; tourStep = 0; tourBtn.textContent = L('tourStop'); flowOn = true; flow.checked = true; explodeTo = 0; explode.value = 0;
     dock.classList.remove('is-open'); openDock.setAttribute('aria-pressed', 'false'); showStep();
   });
 
@@ -234,38 +240,47 @@ if (!gl) {
 
   // --- loop -------------------------------------------------------------------------------------
   const clock = new THREE.Clock(), v = new THREE.Vector3(); let time = 0, ePhase = 0;
-  const ease = (x) => (x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2);
-  const approach = (a, b, k) => a + (b - a) * Math.min(1, k);
-  renderer.setAnimationLoop(() => {
+  const ease = (x) => x * x * x * (x * (6 * x - 15) + 10);
+  const approach = (a, b, k) => (Math.abs(a - b) < 1e-3 ? b : b + (a - b) * Math.exp(-k)); // same speed at any frame rate
+  const loop = () => {
     const dt = Math.min(clock.getDelta(), 0.05); time += dt;
     // operation: SOC ramps between the limits, then the mode drops back to idle
     if (mode) { S.soc = Math.min(0.95, Math.max(0.05, S.soc + mode * dt * 0.035)); if ((mode > 0 && S.soc >= 0.95) || (mode < 0 && S.soc <= 0.05)) setMode(0); }
-    const away = 1 - Math.min(1, S.explode / 0.25);            // plant and enclosure step aside while the stack is open
+    S.explode = env.reducedMotion ? explodeTo : (Math.abs(S.explode - explodeTo) < 5e-4 ? explodeTo : damp(S.explode, explodeTo, 4.2, dt));
+    const before = S.periphery + S.casing, away = 1 - Math.min(1, S.explode / 0.25);            // plant and enclosure step aside while the stack is open
     S.periphery = approach(S.periphery, away, dt * 5); S.casing = approach(S.casing, away, dt * 6);
     S.flowSystem = approach(S.flowSystem, flowOn ? 1 : 0, dt * 3);
     S.grid = approach(S.grid, siteOn ? 1 : 0, dt * 4);
     S.flowSolar = approach(S.flowSolar, mode > 0 ? 1 : 0, dt * 3); S.flowGrid = approach(S.flowGrid, mode < 0 ? 1 : 0, dt * 3);
-    stack.update(S); system.update(S, dt); site.update(S, dt);
+    if (stack.update(S) || S.periphery + S.casing !== before) gl.invalidateShadows();
+    system.update(S, dt); site.update(S, dt); glow.update(dt);
 
     // flow-field particles on the centre plate once the stack is open
     serpMat.opacity = S.flowSystem * Math.max(0, (S.explode - 0.55) / 0.45);
     serpPts.visible = serpMat.opacity > 0.01;
-    if (serpPts.visible) { const plate = stack.bipolarCenter, adv = (time * 0.22) / serpLen;
-      for (let i = 0; i < N; i++) { stack.serpCurve.getPointAt((i / N + adv) % 1, v); serpPos[i * 3] = plate.position.x + 0.028; serpPos[i * 3 + 1] = v.y + Math.sin(i * 3.3) * 0.006; serpPos[i * 3 + 2] = v.z + Math.cos(i * 5.7) * 0.006; }
-      serpGeo.attributes.position.needsUpdate = true; }
+    if (serpPts.visible) {
+      serpMat.color.set(electrolyteColor('pos', S.soc)).lerp(white, 0.25);
+      const x = stack.bipolarCenter.position.x + 0.03, heads = N / TAIL, gap = 0.0125 / serp.length, adv = time * 0.3 / serp.length;
+      for (let i = 0; i < N; i++) { serp.at(Math.floor(i / TAIL) / heads + adv - (i % TAIL) * gap, v); serpPos[i * 3] = x; serpPos[i * 3 + 1] = v.y; serpPos[i * 3 + 2] = v.z; }
+      serpGeo.attributes.position.needsUpdate = true;
+    }
     // electrons on the busbars: out of the negative terminal (right-hand collector) on discharge, into it on charge
     eMat.opacity = approach(eMat.opacity, mode ? S.periphery : 0, dt * 4); ePts.visible = eMat.opacity > 0.01 && system.parts.cabinet.visible;
     if (ePts.visible) { ePhase += dt * 0.18 * (mode < 0 ? 1 : -1);
-      system.busbars.forEach((b, bi) => { for (let i = 0; i < EN; i++) { let u = (i / EN + ePhase * (b.side > 0 ? 1 : -1)) % 1; if (u < 0) u += 1; b.curve.getPointAt(u, v); const o = (bi * EN + i) * 3; ePos[o] = v.x; ePos[o + 1] = v.y; ePos[o + 2] = v.z; } });
+      system.busbars.forEach((b, bi) => { for (let i = 0; i < EN; i++) { busPaths[bi].at(i / EN + ePhase * (b.side > 0 ? 1 : -1), v); const o = (bi * EN + i) * 3; ePos[o] = v.x; ePos[o + 1] = v.y; ePos[o + 2] = v.z; } });
       eGeo.attributes.position.needsUpdate = true; }
 
-    if (fly) { fly.t += dt / fly.dur; const k = ease(Math.min(1, fly.t)); camera.position.lerpVectors(fly.p0, fly.p1, k); controls.target.lerpVectors(fly.t0, fly.t1, k); if (fly.t >= 1) { const then = fly.then; fly = null; then && then(); } }
+    if (fly) { fly.t += dt / fly.dur; const k = ease(Math.min(1, fly.t)); const mix = (a, b) => a + (b - a) * k;
+      controls.target.lerpVectors(fly.t0, fly.t1, k); camera.position.setFromSphericalCoords(Math.exp(mix(fly.r0, fly.r1)), mix(fly.e0, fly.e1), mix(fly.a0, fly.a1)).add(controls.target); if (fly.t >= 1) fly = null; }
     if (tourOn && !fly) { tourTimer += dt; if (tourTimer > 3.2) { tourStep++; if (tourStep >= TOUR.length) stopTour(); else showStep(); } }
     controls.update(); drawHud();
-    renderer.render(scene, camera);
-  });
+    gl.flushShadows(); renderer.render(scene, camera);
+  };
+  // compile everything first, so opening the stack or starting a mode never stalls
+  try { await renderer.compileAsync(scene, camera); } catch { renderer.compile(scene, camera); }
+  loop(); system.allowOpaque(); site.allowOpaque(); renderer.setAnimationLoop(loop);
 
   renderInfo();
   const want = new URLSearchParams(location.search).get('part'); if (want && COMPONENTS[want]) actions.select(want, true);
-  window.__lab = { S, actions, camera, controls };
+  window.__lab = { S, actions, camera, controls, frame: loop };
 }

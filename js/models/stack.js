@@ -152,12 +152,21 @@ export function buildStack(M, T, opts = {}) {
   ].map(([type, cell, text, sub, dir, dy]) => { const id = type === 'endplate' && cell > 0 ? 'tierod' : type; return { object: find(type, cell).mesh, text, sub, dir, id, key: id, offset: [0, dy, 0] }; });
 
   const revealFrom = layers.indexOf(find('bipolar', C)) + 1;
+  // Choreography: the outermost layers leave first and arrive last on the way back. Because
+  // an outer layer is always ahead of its inner neighbour, plates never pass through each other.
+  const reach = Math.max(...layers.map(L => Math.abs(L.xe - L.xc)));
+  layers.forEach(L => { L.delay = 0.5 * (1 - Math.abs(L.xe - L.xc) / reach); });
+  const eased = (e, L) => { const u = Math.min(1, Math.max(0, (e - L.delay) / 0.5)); return u * u * u * (u * (6 * u - 15) + 10); };
+  let last = '';
+  /** Returns true when a layer moved, so the caller knows to refresh shadows. */
   function update(state) {
-    const e = state.explode, rv = state.reveal || 0;
-    for (let i = 0; i < layers.length; i++) { const L = layers[i]; L.mesh.position.x = L.xc + (L.xe - L.xc) * e + (i >= revealFrom ? rv * REVEAL : 0); }
+    const e = state.explode, rv = state.reveal || 0, key = `${e.toFixed(5)}|${rv.toFixed(5)}`;
+    if (key === last) return false; last = key;
+    for (let i = 0; i < layers.length; i++) { const L = layers[i]; L.mesh.position.x = L.xc + (L.xe - L.xc) * eased(e, L) + (i >= revealFrom ? rv * REVEAL : 0); }
     const xl = layers[0].mesh.position.x - 0.06 - 0.21, xr = layers[layers.length - 1].mesh.position.x + 0.06 + 0.21;
     rods.forEach(r => { r.scale.x = (xr - xl) + 0.2; r.position.x = (xl + xr) / 2; });
     nuts.forEach(n => { n.position.x = n.userData.side < 0 ? xl + 0.02 : xr - 0.02; });
+    return true;
   }
   update({ explode: 0, reveal: 0 });
 
