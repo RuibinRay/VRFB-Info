@@ -7,6 +7,7 @@ import { boot, field, readParams, out, readout, levelBlock, downloadBar, num, t,
 import { createCellSim, CELL_DEFAULTS } from '../sim/cell.js';
 import { electrolyteColor, ocv, thermalVoltage } from '../sim/electrochem.js';
 import { F, AH_PER_MOL, V_HEX } from '../sim/constants.js';
+import { isReduced } from '../core/motion.js';
 import { lineChart, legend, CHART_COLORS } from '../calc/chart.js';
 
 const L = await boot('simulator');
@@ -111,7 +112,6 @@ $('cycle').addEventListener('click', () => {
 
 // --- conceptual animation ----------------------------------------------------------------
 const cv = $('viz'), ctx = cv.getContext('2d');
-const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const rnd = (() => { let s = 7; return () => { s = (s * 16807) % 2147483647; return s / 2147483647; }; })();
 const ions = { pos: Array.from({ length: 16 }, () => ({ x: rnd(), y: rnd(), th: rnd(), ph: rnd() * 6.28 })), neg: Array.from({ length: 16 }, () => ({ x: rnd(), y: rnd(), th: rnd(), ph: rnd() * 6.28 })) };
 const fibres = Array.from({ length: 70 }, () => ({ x: rnd(), y: rnd(), a: rnd() * Math.PI, l: 0.08 + rnd() * 0.12 }));
@@ -138,7 +138,7 @@ function draw(dt) {
   const { w, h } = view; if (!w) return; ctx.clearRect(0, 0, w, h);
   const soc = sim.s.soc, live = running ? mode : 0;
   dirSmooth = live + (dirSmooth - live) * Math.exp(-dt * 4); pump = +running + (pump - +running) * Math.exp(-dt * 3); // current and pumps ease in and out
-  if (!reduced) { phase += dt * dirSmooth * 0.22; flowPhase += dt * 0.24 * pump; wob += dt; spin += dt * 5 * pump; }
+  if (!isReduced()) { phase += dt * dirSmooth * 0.22; flowPhase += dt * 0.24 * pump; wob += dt; spin += dt * 5 * pump; }
   const small = w < 520; const fs = small ? 10 : 12;
   ctx.font = `${fs}px Inter, "PingFang SC", "Microsoft YaHei", system-ui, sans-serif`;
   const X = (f) => f * w, Y = (f) => f * h;

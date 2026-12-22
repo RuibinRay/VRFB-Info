@@ -8,6 +8,7 @@
  */
 import { t, getLang, LANGS, setLang, pillarPath, pagePath, homePath, getRoot } from '../i18n/index.js';
 import { initLevel, LEVELS } from './level.js';
+import { initMotion } from '../core/motion.js';
 
 const MARK = '<svg class="brand__mark" viewBox="0 0 32 32" fill="none" aria-hidden="true"><rect x="3" y="6" width="9" height="20" rx="2" stroke="#26d9e3" stroke-width="2"/><rect x="20" y="6" width="9" height="20" rx="2" stroke="#ff9b2f" stroke-width="2"/><path d="M12 12h8M12 20h8" stroke="#e8edf5" stroke-width="2"/></svg>';
 
@@ -35,6 +36,8 @@ export function mountChrome({ active = '', langHref = null, footer = true } = {}
     : `<button type="button" data-set-lang="${code}" lang="${code}" title="${l.name}" aria-current="${code === lang}">${l.short}</button>`).join('');
   const levelSelect = `<label class="level-pick" title="${t('nav.level', 'Level')}"><span class="visually-hidden">${t('nav.level', 'Level')}</span><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2 13h3V9H2zM6.5 13h3V6h-3zM11 13h3V3h-3z" fill="currentColor"/></svg><select data-level-select aria-label="${t('nav.level', 'Level')}">${LEVELS.map(l => `<option value="${l}">${t(`nav.${l}`, l)}</option>`).join('')}</select></label>`;
 
+  const motionSwitch = `<button type="button" class="motion-switch" role="switch" aria-checked="true" data-motion-switch title="${t('nav.motionHint', '')}">${t('nav.motion', 'Motion')}<i aria-hidden="true"></i></button>`;
+
   let header = document.getElementById('topbar');
   if (!header) { header = document.createElement('header'); header.id = 'topbar'; document.body.prepend(header); }
   header.className = 'topbar';
@@ -42,8 +45,9 @@ export function mountChrome({ active = '', langHref = null, footer = true } = {}
   if (main && !document.querySelector('.skip')) { const skip = document.createElement('a'); skip.className = 'skip'; skip.href = `#${main.id}`; skip.textContent = t('nav.skip', 'Skip to content'); document.body.prepend(skip); }
   header.innerHTML = `
     <a class="brand" href="${homePath()}">${MARK}<span>VRFB<small>${t('hero.sub', 'The Science of Flow Energy')}</small></span></a>
-    <nav class="nav" id="nav" aria-label="${t('nav.main', 'Main')}">${items}</nav>
+    <nav class="nav" id="nav" aria-label="${t('nav.main', 'Main')}">${motionSwitch}${items}</nav>
     <div class="topbar__right">
+      ${motionSwitch}
       ${levelSelect}
       <div class="lang-switch" role="group" aria-label="${t('nav.language', 'Language')}">${langs}</div>
       <button class="nav-toggle" id="nav-toggle" aria-label="${t('nav.menu', 'Open navigation')}" aria-expanded="false">☰</button>
@@ -65,7 +69,7 @@ export function mountChrome({ active = '', langHref = null, footer = true } = {}
 
   header.querySelectorAll('[data-set-lang]').forEach(b => b.addEventListener('click', () => setLang(b.dataset.setLang)));
   header.querySelectorAll('a[data-lang]').forEach(a => a.addEventListener('click', () => { try { localStorage.setItem('vrfb-lang', a.dataset.lang); } catch {} }));
-  initLevel();
+  initLevel(); initMotion(header);
 
   if (footer) {
     let f = document.getElementById('footer');

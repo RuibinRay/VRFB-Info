@@ -1,3 +1,5 @@
+import { isReduced } from './motion.js';
+
 /** Single source of truth driven by the scroll timeline; models read it every frame. */
 export const state = {
   cam: { px: 4.6, py: 8.5, pz: 30, tx: -3.4, ty: 0.3, tz: -1.5, fov: 40, sx: 0, sy: 0 }, // written by the camera path
@@ -26,5 +28,5 @@ export const state = {
 
 export const env = {
   mobile: matchMedia('(max-width: 768px)').matches || (navigator.maxTouchPoints > 0 && matchMedia('(pointer: coarse)').matches),
-  reducedMotion: matchMedia('(prefers-reduced-motion: reduce)').matches,
+  get reducedMotion() { return isReduced(); }, // can change while the page is open
 };

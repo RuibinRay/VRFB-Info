@@ -121,7 +121,7 @@ $('save-scen').addEventListener('click', () => {
 $('scen').addEventListener('click', (e) => {
   const d = e.target.closest('[data-del]'), ld = e.target.closest('[data-load]'); const list = loadScen();
   if (d) { list.splice(+d.dataset.del, 1); saveScen(list); drawScen(); }
-  if (ld) { const s = list[+ld.dataset.load].inputs; setParams(prjEl, s.prj); vEls.forEach(el => setParams(el, s.v)); lEls.forEach(el => setParams(el, s.l)); update(); window.scrollTo({ top: 0, behavior: 'smooth' }); }
+  if (ld) { const s = list[+ld.dataset.load].inputs; setParams(prjEl, s.prj); vEls.forEach(el => setParams(el, s.v)); lEls.forEach(el => setParams(el, s.l)); update(); window.scrollTo({ top: 0, behavior: 'auto' }); }
 });
 
 update(); drawScen();

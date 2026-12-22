@@ -62,7 +62,7 @@ css/
 js/
   main.js                 the journey: builds the world, wires the UI, render loop
   core/                   state.js (single scroll-driven state) · timeline.js · journey.js (scroll → time)
-                          path.js (camera path, spring) · rig.js · scene.js · highlight.js
+                          path.js (camera path, spring) · motion.js (motion setting) · rig.js · scene.js · highlight.js
   models/                 stack.js · system.js · micro.js · reaction.js · flow.js · grid.js · shapes.js · textures.js · materials.js
   sim/                    PURE, TESTED MODELS (also run in Node)
     constants.js          physical constants, reaction definitions, oxidation-state colours
@@ -104,6 +104,10 @@ every frame and keep no progress of their own. Chapter lengths are the `--vh` cu
 **Explanations in steps.** `js/data/journey.js` says at which point of a chapter each step starts, which
 component it highlights and which live gauge it shows. The words are in `chapters.<name>.beats` in each
 `js/i18n/<lang>.js`; the first step is the chapter's own paragraph. `tests/motion.test.mjs` fails if they differ.
+
+**Motion setting.** `js/core/motion.js` follows the device's Reduce Motion preference until the visitor uses the
+switch in the top bar (`localStorage('vrfb-motion')`, mirrored on `<html data-motion>`). Scripts ask
+`isReduced()` when they need it and stylesheets use `[data-motion="…"]`; nothing else reads the media query.
 
 **Models are separate from pages.** Everything numerical lives in `js/sim/` as pure functions. Pages read
 inputs, call the model and draw. That is what makes the calculations testable and reusable: the chapter

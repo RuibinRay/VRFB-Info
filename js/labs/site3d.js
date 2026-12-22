@@ -4,6 +4,7 @@
  * household and a utility plant both fit in view. Falls back to a 2D drawing
  * when WebGL is unavailable.
  */
+import { isReduced } from '../core/motion.js';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { V_HEX } from '../sim/constants.js';
@@ -21,7 +22,7 @@ export function createSite3D(el, labels = {}) {
   const ground = new THREE.Mesh(new THREE.PlaneGeometry(120, 120), new THREE.MeshStandardMaterial({ color: 0x141c2b, roughness: 0.95 })); ground.rotation.x = -Math.PI / 2; scene.add(ground);
   const grid = new THREE.GridHelper(120, 120, 0x1c2940, 0x121a2a); grid.position.y = 0.002; scene.add(grid);
   const controls = new OrbitControls(camera, renderer.domElement);
-  controls.enableDamping = true; controls.autoRotate = !matchMedia('(prefers-reduced-motion: reduce)').matches; controls.autoRotateSpeed = 0.6; controls.maxPolarAngle = Math.PI / 2 - 0.05; controls.minDistance = 6; controls.maxDistance = 50; controls.target.set(0, 0.8, 0);
+  controls.enableDamping = true; controls.autoRotateSpeed = 0.6; controls.maxPolarAngle = Math.PI / 2 - 0.05; controls.minDistance = 6; controls.maxDistance = 50; controls.target.set(0, 0.8, 0);
   let world = new THREE.Group(); scene.add(world);
   const std = (color, o = {}) => new THREE.MeshStandardMaterial({ color, roughness: 0.55, metalness: 0.2, ...o });
   const add = (geo, mat, x, y, z) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); world.add(m); return m; };
@@ -60,7 +61,7 @@ export function createSite3D(el, labels = {}) {
   function fit() { const w = el.clientWidth, h = el.clientHeight; if (!w || !h) return; renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); }
   new ResizeObserver(fit).observe(el); fit();
   let visible = true; new IntersectionObserver(([e]) => { visible = e.isIntersecting; }).observe(el);
-  renderer.setAnimationLoop(() => { if (!visible) return; controls.update(); renderer.render(scene, camera); });
+  renderer.setAnimationLoop(() => { if (!visible) return; controls.autoRotate = !isReduced(); controls.update(); renderer.render(scene, camera); });
   return { ok: true, canvas: renderer.domElement, update };
 }
 

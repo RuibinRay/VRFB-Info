@@ -150,7 +150,7 @@ function render() {
   if (S.step === 6) { site.update({ app: S.app, tech: S.tech, solarKW: S.solar, powerKW: S.P, energyKWh: E, nStacks: sizing.nStacks, m3PerSide: sizing.litresPerSide / 1000 }); sankey(day); }
 }
 
-function go(step) { S.step = Math.max(0, Math.min(6, step)); render(); document.getElementById('steps').scrollIntoView({ behavior: 'smooth', block: 'start' }); }
+function go(step) { S.step = Math.max(0, Math.min(6, step)); render(); document.getElementById('steps').scrollIntoView({ behavior: 'auto', block: 'start' }); }
 $('steps').addEventListener('click', (e) => { const b = e.target.closest('[data-step]'); if (b) go(+b.dataset.step); });
 $('prev').addEventListener('click', () => go(S.step - 1));
 $('next').addEventListener('click', () => { if (S.step === 6) { S = defaults(S.app); fill(); go(0); } else go(S.step + 1); });

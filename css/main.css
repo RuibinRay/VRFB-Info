@@ -31,7 +31,7 @@
 }
 *, *::before, *::after { box-sizing: border-box; }
 html { scroll-behavior: smooth; -webkit-text-size-adjust: 100%; }
-@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+html[data-motion="reduced"] { scroll-behavior: auto; } /* set by js/core/motion.js */
 body {
   margin: 0;
   background: var(--bg);
@@ -66,7 +66,7 @@ sub, sup { line-height: 0; }
   pointer-events: auto;
 }
 .topbar::after { content: ""; position: absolute; left: 0; bottom: 0; height: 2px; width: 100%; transform: scaleX(var(--progress, 0)); transform-origin: left; background: linear-gradient(90deg, var(--cyan), var(--orange)); }
-.brand { display: flex; align-items: center; gap: 10px; color: var(--fg); font-family: var(--font-display); font-weight: 700; letter-spacing: 0.02em; }
+.brand { white-space: nowrap; display: flex; align-items: center; gap: 10px; color: var(--fg); font-family: var(--font-display); font-weight: 700; letter-spacing: 0.02em; }
 .brand:hover { text-decoration: none; }
 .brand__mark { width: 28px; height: 28px; }
 .brand small { display: block; font-weight: 400; font-size: 0.68rem; color: var(--muted); letter-spacing: 0.12em; text-transform: uppercase; }
@@ -74,7 +74,7 @@ sub, sup { line-height: 0; }
 .nav a { color: var(--fg-2); padding: 8px 12px; border-radius: 999px; font-size: 0.9rem; transition: background 150ms, color 150ms; }
 .nav a:hover, .nav a[aria-current="page"] { background: rgba(255,255,255,0.07); color: var(--fg); text-decoration: none; }
 .nav-toggle { display: none; background: none; border: 1px solid var(--line); color: var(--fg); border-radius: 10px; width: 42px; height: 42px; cursor: pointer; }
-@media (max-width: 900px) {
+@media (max-width: 1120px) {
   .nav { position: fixed; top: var(--nav-h); right: var(--gutter); flex-direction: column; background: var(--bg-2); border: 1px solid var(--line); border-radius: var(--radius); padding: 10px; min-width: 200px; box-shadow: 0 20px 60px rgba(0,0,0,0.5); transform: translateY(-8px); opacity: 0; pointer-events: none; transition: opacity 160ms ease-out, transform 220ms var(--ease-out); }
   .nav.is-open { transform: none; opacity: 1; pointer-events: auto; }
   .nav-toggle { display: inline-flex; align-items: center; justify-content: center; }
@@ -183,9 +183,8 @@ tr:last-child td { border-bottom: 0; }
 /* Sections rise in once as they come into view (js/ui/reveal.js) */
 .rv { opacity: 0; transform: translateY(22px); }
 .rv.rv-in { opacity: 1; transform: none; transition: opacity 520ms ease-out var(--rd, 0ms), transform 720ms var(--ease-out) var(--rd, 0ms); }
+[data-motion="reduced"] .rv { opacity: 1; transform: none; transition: none; }
 @media print { .rv { opacity: 1; transform: none; } }
-/* Moving between pages cross-fades where the browser supports it */
-@media (prefers-reduced-motion: no-preference) {
-  @view-transition { navigation: auto; }
-  ::view-transition-old(root), ::view-transition-new(root) { animation-duration: 220ms; }
-}
+/* Moving between pages cross-fades where the browser supports it (js/core/motion.js skips it when motion is reduced) */
+@view-transition { navigation: auto; }
+::view-transition-old(root), ::view-transition-new(root) { animation-duration: 220ms; }

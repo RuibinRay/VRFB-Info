@@ -109,9 +109,7 @@ body.home .topbar { background: linear-gradient(to bottom, rgba(7,10,16,0.94) 0%
   .label__text { font-size: 0.7rem; padding: 4px 8px; }
   .scroll-cue { bottom: 14px; }
 }
-@media (prefers-reduced-motion: reduce) {
-  .scroll-cue::after { animation: none; }
-}
+[data-motion="reduced"] .scroll-cue::after { animation: none; }
 
 /* Level-specific extra lines in the captions */
 .caption .more { font-size: 0.86rem; line-height: 1.5; color: var(--fg-2); border-left: 2px solid var(--cyan); padding-left: 12px; margin: 10px 0 0; }
@@ -180,7 +178,8 @@ body.no-webgl #stage { display: none; }
   .tag { font-size: 0.74rem; }
 }
 @media (max-height: 720px) { .caption .gauge__note { display: none; } .caption--bottom { margin-bottom: 0; } }
-@media (prefers-reduced-motion: reduce) { .beats > li, .beats > li.is-past { transform: none; transition-duration: 1ms; transition-delay: 0ms; } .tag.is-new { animation: none; } }
+[data-motion="reduced"] .beats > li { transform: none; transition: none; }
+[data-motion="reduced"] .tag.is-new { animation: none; }
 
 /* Phones: leave the upper half of the screen to the model. The equations stay one tap away, on the Intermediate and Advanced levels. */
 @media (max-width: 700px) {

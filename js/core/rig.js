@@ -10,7 +10,7 @@ import { damp, smooth } from './path.js';
 export function createRig(camera, env) {
   const pos = new THREE.Vector3(), target = new THREE.Vector3(), right = new THREE.Vector3(), up = new THREE.Vector3();
   const mouse = { x: 0, y: 0, sx: 0, sy: 0 };
-  if (!env.mobile && !env.reducedMotion) window.addEventListener('pointermove', e => { mouse.x = (e.clientX / innerWidth) * 2 - 1; mouse.y = (e.clientY / innerHeight) * 2 - 1; }, { passive: true });
+  if (!env.mobile) window.addEventListener('pointermove', e => { mouse.x = (e.clientX / innerWidth) * 2 - 1; mouse.y = (e.clientY / innerHeight) * 2 - 1; }, { passive: true });
   let time = 0, intro = env.reducedMotion ? 1 : 0;
   function update(state, dt) {
     time += dt; if (intro < 1) intro = Math.min(1, intro + dt / 2.6);
@@ -25,6 +25,7 @@ export function createRig(camera, env) {
       // a breath of movement in close-ups, so a paused reader never sees a frozen frame
       pos.x += Math.sin(time * 0.31) * 0.006 * dist; pos.y += Math.sin(time * 0.23 + 1) * 0.004 * dist;
     }
+    if (env.reducedMotion) mouse.x = mouse.y = 0;
     mouse.sx = damp(mouse.sx, mouse.x, 3.5, dt); mouse.sy = damp(mouse.sy, mouse.y, 3.5, dt);
     camera.position.copy(pos); camera.lookAt(target); camera.updateMatrix();
     right.setFromMatrixColumn(camera.matrix, 0); up.setFromMatrixColumn(camera.matrix, 1);

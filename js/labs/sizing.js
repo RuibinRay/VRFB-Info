@@ -54,7 +54,7 @@ function drawViz(i, r) {
   for (let k = 0; k < icons; k++) { const x = gx + (k % cols) * cell, y = gy + Math.floor(k / cols) * cell; blocks += `<rect x="${x + 2}" y="${y + 2}" width="${cell - 4}" height="${cell - 4}" rx="3" fill="#26d9e3" opacity="0.85"><animate attributeName="opacity" values="0.55;0.95;0.55" dur="2.4s" begin="${(k % 7) * 0.2}s" repeatCount="indefinite"/></rect>`; }
   const lx = 150, rx = 650, pipeY = 320 - 12;
   $('viz').innerHTML = `<svg viewBox="0 0 800 380" role="img" aria-label="${L('vizTitle')}">
-    <defs><style>.fl{stroke-dasharray:6 8;animation:fl 1.2s linear infinite}@keyframes fl{to{stroke-dashoffset:-14}}@media (prefers-reduced-motion: reduce){.fl{animation:none}}</style></defs>
+    <defs><style>.fl{stroke-dasharray:6 8;animation:fl 1.2s linear infinite}@keyframes fl{to{stroke-dashoffset:-14}}:root[data-motion=reduced] .fl{animation:none}</style></defs>
     <text x="400" y="28" text-anchor="middle" fill="#26d9e3" font-size="13" font-family="JetBrains Mono, monospace" letter-spacing="2">${L('v.power')}</text>
     <text x="400" y="50" text-anchor="middle" fill="#e8edf5" font-size="20" font-weight="600">${num(r.nStacks)} ${L('v.stacks')} · ${scaled(i.P * 1000, ['kW', 'MW', 'GW'])}</text>
     <text x="${lx}" y="${ty - 30}" text-anchor="middle" fill="#5ee37a" font-size="13" font-family="JetBrains Mono, monospace" letter-spacing="2">${L('v.energy')}</text>

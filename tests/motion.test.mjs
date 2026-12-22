@@ -1,8 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 import { createPath, createSpring, damp } from '../js/core/path.js';
 import { BEATS, GAUGES, beatAt, dayState, DAY } from '../js/data/journey.js';
+
+import { resolveMotion } from '../js/core/motion.js';
 
 const key = (t, p, q, fov = 40, sx = 0) => ({ t, px: p[0], py: p[1], pz: p[2], tx: q[0], ty: q[1], tz: q[2], fov, sx });
 const near = (a, b, e = 1e-6) => assert.ok(Math.abs(a - b) < e, `${a} ≈ ${b}`);
@@ -48,4 +50,15 @@ test('the illustrative day conserves energy and stays within the battery rating'
   for (let h = DAY.from; h <= DAY.to; h += 0.25) { const d = dayState(h); assert.ok(d.soc >= 0 && d.soc <= 1); assert.ok(Math.abs(d.mw) <= 100); assert.ok(d.solar >= 0 && d.solar <= 1); }
   let e = 0; const dt = 0.01; for (let h = DAY.from + dt / 2; h < DAY.to; h += dt) e += dayState(h).mw * dt;
   near(e, (DAY.soc.at(-1)[1] - DAY.soc[0][1]) * DAY.mwh, 1);
+});
+
+test('the motion switch follows the device until the visitor chooses', () => {
+  assert.equal(resolveMotion(null, true), 'reduced'); assert.equal(resolveMotion(null, false), 'full');
+  assert.equal(resolveMotion('full', true), 'full'); assert.equal(resolveMotion('reduced', false), 'reduced');
+});
+
+test('nothing reads the device preference behind the switch', () => {
+  const walk = (dir) => readdirSync(dir, { withFileTypes: true }).flatMap(e => (e.isDirectory() ? walk(new URL(`${e.name}/`, dir)) : [new URL(e.name, dir)]));
+  const files = [...walk(new URL('../js/', import.meta.url)), ...walk(new URL('../css/', import.meta.url))].filter(u => !u.pathname.endsWith('/core/motion.js'));
+  assert.deepEqual(files.filter(u => readFileSync(u, 'utf8').includes('prefers-reduced-motion')).map(u => u.pathname), []);
 });

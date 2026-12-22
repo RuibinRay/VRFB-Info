@@ -13,10 +13,15 @@ import { renderQuiz } from '../ui/quiz.js';
 import { markRead, markTab, saveQuiz, lessonState, onProgress } from './progress.js';
 import { getLevel, setLevel, onLevel } from '../ui/level.js';
 import { autoLink } from '../ui/glossary.js';
+import { onMotion } from '../core/motion.js';
 
 const U = (k, f = '') => t(`learn.ui.${k}`, f);
 const join = (path, q) => (q && q.startsWith('?') && path.includes('?') ? path + '&' + q.slice(1) : path + (q || ''));
 export const lessonUrl = (l, context) => (context === 'pillar' ? pagePath('learn', `#lesson-${l.id}`) : `${pillarPath(l.pillar)}#${l.at}`);
+
+// Diagrams are drawn once, moving or still, so a change of the motion setting draws the open ones again
+const drawVisual = (key) => diagram(key, (k) => U(`d.${k}`, k));
+onMotion(() => document.querySelectorAll('.kit__visual[data-visual]').forEach(el => { el.innerHTML = drawVisual(el.dataset.visual); }));
 
 export function renderKit(el, id, { context = 'pillar' } = {}) {
   const l = lessonById(id), text = t(`learn.lessons.${id}`, null); if (!l || !text) return;
@@ -33,7 +38,7 @@ export function renderKit(el, id, { context = 'pillar' } = {}) {
         <div class="kit__level lv-i" style="--c:var(--cyan)"><span class="lv-tag lv-tag--i">${U('levels.i')}</span><p>${text.i}</p></div>
         <div class="kit__level lv-a" style="--c:var(--violet)"><span class="lv-tag lv-tag--a">${U('levels.a')}</span><p>${text.a}</p></div>
       </div>${eq}<p style="margin-top:14px"><button type="button" class="btn btn--ghost btn--sm" data-deeper></button></p></div>
-    <div class="kit__pane" data-pane="visual"><div class="kit__visual">${diagram(l.visual, (k) => U(`d.${k}`, k))}</div><p class="muted" style="font-size:0.86rem;margin-top:10px">${text.see || ''}</p></div>
+    <div class="kit__pane" data-pane="visual"><div class="kit__visual" data-visual="${l.visual}">${drawVisual(l.visual)}</div><p class="muted" style="font-size:0.86rem;margin-top:10px">${text.see || ''}</p></div>
     <div class="kit__pane worked" data-pane="worked"><p><b>${text.worked.q}</b></p><ol>${text.worked.steps.map(s => `<li>${s}</li>`).join('')}</ol><div class="ans">${text.worked.a}</div></div>
     <div class="kit__pane" data-pane="tryit"><div class="tryit"><p>${text.tryit}</p><a class="btn btn--accent btn--sm" href="${labHref}" data-open>${U(l.lab[0].startsWith('#') && context === 'pillar' ? 'tryHere' : 'tryOpen')}</a></div></div>
     <div class="kit__pane" data-pane="check"><div data-quiz></div><div data-result style="margin-top:12px"></div></div>`;

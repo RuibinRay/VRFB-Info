@@ -36,7 +36,7 @@ function openLesson(id, scroll = true) {
   const box = document.querySelector(`[data-kit="${id}"]`), row = document.querySelector(`[data-lesson-row="${id}"]`); if (!box) return;
   const open = box.hidden; box.hidden = !open; row.setAttribute('aria-expanded', String(open));
   if (open && !rendered.has(id)) { renderKit(box, id, { context: 'hub' }); rendered.add(id); }
-  if (open && scroll) document.getElementById(`lesson-${id}`).scrollIntoView({ behavior: 'smooth', block: 'start' });
+  if (open && scroll) document.getElementById(`lesson-${id}`).scrollIntoView({ behavior: 'auto', block: 'start' });
 }
 $('path').addEventListener('click', (e) => { const row = e.target.closest('[data-lesson-row]'); if (!row) return; e.preventDefault(); history.replaceState(null, '', `#lesson-${row.dataset.lessonRow}`); openLesson(row.dataset.lessonRow, false); });
 
@@ -49,7 +49,7 @@ function drawProgress() {
   LESSONS.forEach(l => { const st = lessonState(l.id, p), el = document.querySelector(`[data-row-state="${l.id}"]`); if (!el) return; el.textContent = st.passed ? `✓ ${U('status.done')}` : st.started ? U('status.doing') : U('status.todo'); el.closest('.lesson').classList.toggle('is-done', st.passed); });
   const next = LESSONS.find(l => !lessonState(l.id, p).passed), cont = $('continue');
   cont.textContent = s.done === 0 ? U('start') : next ? tf('learn.ui.continue', { title: t(`learn.lessons.${next.id}.title`) }) : U('takeAssessment');
-  cont.href = next ? `#lesson-${next.id}` : '#assessment'; cont.onclick = (e) => { if (next) { e.preventDefault(); const box = document.querySelector(`[data-kit="${next.id}"]`); if (box.hidden) openLesson(next.id); else document.getElementById(`lesson-${next.id}`).scrollIntoView({ behavior: 'smooth' }); } };
+  cont.href = next ? `#lesson-${next.id}` : '#assessment'; cont.onclick = (e) => { if (next) { e.preventDefault(); const box = document.querySelector(`[data-kit="${next.id}"]`); if (box.hidden) openLesson(next.id); else document.getElementById(`lesson-${next.id}`).scrollIntoView({ behavior: 'auto' }); } };
   const hist = (p.history || []).slice(-12).reverse();
   $('history').innerHTML = hist.length ? `<div class="table-scroll" style="max-height:320px"><table><tbody>${hist.map(h => `<tr><td class="mono" style="white-space:nowrap">${dateFmt(h.at)}</td><td>${U(`hist.${h.type}`, h.type)}</td><td>${h.id === 'final' ? U('assessTitle') : t(`learn.lessons.${h.id}.title`, h.id)}</td><td class="num">${h.detail || ''}</td></tr>`).join('')}</tbody></table></div>` : `<p class="muted" style="margin:0">${U('histEmpty')}</p>`;
 }
@@ -81,7 +81,7 @@ function summaryHtml(r) {
     <p style="margin:14px 0 0"><button type="button" class="btn btn--ghost btn--sm" id="cert-pdf">${U('certDownload')}</button></p></div>`;
 }
 function bindSummary() {
-  document.querySelectorAll('[data-review]').forEach(a => a.addEventListener('click', (e) => { e.preventDefault(); const id = a.dataset.review, box = document.querySelector(`[data-kit="${id}"]`); if (box.hidden) openLesson(id); else document.getElementById(`lesson-${id}`).scrollIntoView({ behavior: 'smooth' }); }));
+  document.querySelectorAll('[data-review]').forEach(a => a.addEventListener('click', (e) => { e.preventDefault(); const id = a.dataset.review, box = document.querySelector(`[data-kit="${id}"]`); if (box.hidden) openLesson(id); else document.getElementById(`lesson-${id}`).scrollIntoView({ behavior: 'auto' }); }));
   $('cert-pdf')?.addEventListener('click', async () => {
     const p = getProgress(), r = p.assessment, s = courseSummary(LESSON_IDS, p);
     const bytes = await makeReport({ title: U('certDoc'), subtitle: `${t('meta.site')} · ${dateFmt(r.at || Date.now())}`, footer: `${t('meta.site')} · ${location.origin}${location.pathname}`, blocks: [
@@ -101,7 +101,7 @@ function runAssessment() {
       byPillar[q.pillar] = byPillar[q.pillar] || [0, 0]; byPillar[q.pillar][1]++; if (right) byPillar[q.pillar][0]++;
       const why = document.createElement('p'); why.className = 'quiz__why' + (right ? '' : ' is-wrong'); why.innerHTML = `<b>${U(right ? 'quiz.correct' : 'quiz.incorrect')}</b> ${q.why}`; A.querySelector('.quiz__q').appendChild(why);
       $('assess-next').innerHTML = `<button type="button" class="btn btn--accent btn--sm">${U(i + 1 < qs.length ? 'assessNext' : 'assessFinish')}</button>`;
-      $('assess-next').querySelector('button').addEventListener('click', () => { i++; if (i < qs.length) show(); else { saveAssessment({ score, total: qs.length, byPillar, weak }); drawAssessment(); document.getElementById('assessment').scrollIntoView({ behavior: 'smooth' }); } });
+      $('assess-next').querySelector('button').addEventListener('click', () => { i++; if (i < qs.length) show(); else { saveAssessment({ score, total: qs.length, byPillar, weak }); drawAssessment(); document.getElementById('assessment').scrollIntoView({ behavior: 'auto' }); } });
     }));
   };
   show();
